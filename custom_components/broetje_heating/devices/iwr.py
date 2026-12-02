@@ -5977,6 +5977,7 @@ def _build_zone_registers(zones: list[int]) -> dict[str, Any]:
             "count": 1,
             "data_type": "uint16",
             "scale": IWR_SCALE_TEMP,
+            **({"writable": True, "step": 0.01} if zn == 3 else {}),
         }
         # CP20X - Zone room temp setpoint manual (UINT16, 0.1°C, Tab.43, R/W)
         registers[f"{prefix}_room_setpoint_manual"] = {
@@ -5998,6 +5999,7 @@ def _build_zone_registers(zones: list[int]) -> dict[str, Any]:
             "data_type": "uint16",
             "scale": 0.1,
             **({"sentinel_values": [0x00FF]} if zn == 2 else {}),
+            **({"writable": True, "step": 0.1} if zn == 3 else {}),
         }
         # CP21X - Heating curve footpoint (UINT16, 0.1°C, Tab.40)
         registers[f"{prefix}_heating_curve_footpoint"] = {
@@ -6006,6 +6008,7 @@ def _build_zone_registers(zones: list[int]) -> dict[str, Any]:
             "count": 1,
             "data_type": "uint16",
             "scale": IWR_SCALE_ROOM_TEMP,
+            **({"writable": True, "step": 0.1} if zn == 3 else {}),
         }
 
         # ===== New zone registers from German spec 7740782-01 =====
@@ -6986,6 +6989,12 @@ def _build_board_sensors() -> dict[str, Any]:
 # ===== Writable Entity Builders =====
 
 
+_ZONE3_ONLY_NUMBER_DEFINITIONS: Final[set[str]] = {
+    "fixed_flow_setpoint",
+    "heating_curve_gradient",
+    "heating_curve_footpoint",
+}
+
 _ZONE_NUMBER_DEFINITIONS: Final[dict[str, dict[str, Any]]] = {
     "comfort_setpoint_1": {
         "translation_key": "zone_comfort_setpoint_1",
@@ -7070,6 +7079,27 @@ _ZONE_NUMBER_DEFINITIONS: Final[dict[str, dict[str, Any]]] = {
         "device_class": "temperature",
         "unit": "°C",
         "mode": "box",
+    },
+    "fixed_flow_setpoint": {
+        "translation_key": "zone_fixed_flow_setpoint",
+        "device_class": "temperature",
+        "unit": "°C",
+        "mode": "box",
+        "step": 0.01,
+    },
+    "heating_curve_gradient": {
+        "translation_key": "zone_heating_curve_gradient",
+        "device_class": None,
+        "unit": None,
+        "mode": "box",
+        "step": 0.1,
+    },
+    "heating_curve_footpoint": {
+        "translation_key": "zone_heating_curve_footpoint",
+        "device_class": "temperature",
+        "unit": "°C",
+        "mode": "box",
+        "step": 0.1,
     },
     "room_setpoint_manual": {
         "translation_key": "zone_room_setpoint_manual",
@@ -7212,6 +7242,8 @@ def _build_zone_numbers(zones: list[int]) -> dict[str, Any]:
     for zn in zones:
         prefix = f"zone{zn}"
         for suffix, definition in _ZONE_NUMBER_DEFINITIONS.items():
+            if suffix in _ZONE3_ONLY_NUMBER_DEFINITIONS and zn != 3:
+                continue
             numbers[f"{prefix}_{suffix}"] = {
                 "register": f"{prefix}_{suffix}",
                 "zone_number": zn,

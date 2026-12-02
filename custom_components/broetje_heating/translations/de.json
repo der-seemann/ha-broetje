@@ -3294,6 +3294,15 @@
       },
       "zone_room_setpoint_manual": {
         "name": "Heizkreis {zone} Raumsollwert"
+      },
+      "zone_fixed_flow_setpoint": {
+        "name": "Heizkreis {zone} Vorlaufsollwert (fest)"
+      },
+      "zone_heating_curve_gradient": {
+        "name": "Heizkreis {zone} Heizkurve Steilheit"
+      },
+      "zone_heating_curve_footpoint": {
+        "name": "Heizkreis {zone} Heizkurve Fußpunkt"
       }
     },
     "time": {

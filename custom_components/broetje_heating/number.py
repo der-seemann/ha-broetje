@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from homeassistant.components.number import NumberDeviceClass, NumberEntity, NumberMode
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import UnitOfTemperature
@@ -133,7 +135,9 @@ class BroetjeNumber(BroetjeEntity, NumberEntity):
             return None
 
         if self._attr_device_class == NumberDeviceClass.TEMPERATURE:
-            return round(float(value), 1)
+            step = self.coordinator.register_map[self._register_key].get("step", 0.1)
+            decimals = max(0, -Decimal(str(step)).normalize().as_tuple().exponent)
+            return round(float(value), decimals)
 
         return round(float(value), 2)
 

@@ -2970,6 +2970,15 @@
       },
       "zone_room_setpoint_manual": {
         "name": "Zone {zone} room setpoint"
+      },
+      "zone_fixed_flow_setpoint": {
+        "name": "Zone {zone} fixed flow setpoint"
+      },
+      "zone_heating_curve_gradient": {
+        "name": "Zone {zone} heating curve gradient"
+      },
+      "zone_heating_curve_footpoint": {
+        "name": "Zone {zone} heating curve footpoint"
       }
     },
     "time": {
