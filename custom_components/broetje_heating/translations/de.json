@@ -3306,6 +3306,12 @@
       },
       "cascade_producer_switch_interval": {
         "name": "Intervall Erzeugerwechsel Kaskade"
+      },
+      "bms_fallback_minutes": {
+        "name": "Dauer der BMS-Rückfall-Wärmeanforderung"
+      },
+      "bms_fallback_power": {
+        "name": "Leistungssollwert BMS-Rückfallbetrieb"
       }
     },
     "time": {
@@ -3489,6 +3495,18 @@
           "manual": "Manuell",
           "off": "Aus"
         }
+      },
+      "bms_fallback_mode": {
+        "name": "BMS-Wärmeanforderung bei Kommunikationsfehler"
+      },
+      "bms_fallback_strategy": {
+        "name": "BMS-Rückfallstrategie"
+      },
+      "bms_fallback_demand_type": {
+        "name": "BMS-Wärmeanforderungstyp im Rückfallbetrieb"
+      },
+      "bms_ten_volt_input_mode": {
+        "name": "0–10-V-Eingang: Temperatur- oder Leistungsregelung"
       }
     }
   }

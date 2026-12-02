@@ -8012,6 +8012,84 @@ def get_iwr_device_config(
         }
     optional_registers, optional_sensors, optional_enum_maps = build_optional_iwr_maps()
 
+    # BMS fallback and control parameters whose register type and bounds are
+    # explicitly specified by the GTW-08 manual. The entire group is still
+    # gated behind the user's explicit BMS feature selection.
+    optional_bms_numbers = {
+        "manufacturer_bms_21022_fallback_minutes": {
+            "register": "manufacturer_bms_21022_raw",
+            "translation_key": "bms_fallback_minutes",
+            "unit": "min",
+            "mode": "box",
+            "min": 0,
+            "max": 255,
+            "step": 1,
+        },
+        "manufacturer_bms_21023_fallback_power": {
+            "register": "manufacturer_bms_21023_raw",
+            "translation_key": "bms_fallback_power",
+            "unit": "%",
+            "mode": "box",
+            "min": 0,
+            "max": 100,
+            "step": 1,
+        },
+    }
+    optional_bms_select_specs = {
+        "manufacturer_bms_21020_fallback_mode": (
+            "manufacturer_bms_21020_raw", "bms_fallback_mode", 0, 1
+        ),
+        "manufacturer_bms_21021_fallback_strategy": (
+            "manufacturer_bms_21021_raw", "bms_fallback_strategy", 0, 2
+        ),
+        "manufacturer_bms_21025_fallback_demand_type": (
+            "manufacturer_bms_21025_raw", "bms_fallback_demand_type", 0, 10
+        ),
+        "manufacturer_bms_21026_ten_volt_input_mode": (
+            "manufacturer_bms_21026_ep014", "bms_ten_volt_input_mode", 0, 2
+        ),
+    }
+    optional_bms_selects: dict[str, dict[str, Any]] = {}
+    for entity_key, (register_key, translation_key, minimum, maximum) in (
+        optional_bms_select_specs.items()
+    ):
+        if register_key not in optional_registers:
+            continue
+        optional_registers[register_key].update(
+            {"writable": True, "min": minimum, "max": maximum}
+        )
+        optional_sensors.pop(register_key, None)
+        optional_bms_selects[entity_key] = {
+            "register": register_key,
+            "translation_key": translation_key,
+            "enum_map": f"iwr_optional_{register_key}",
+            "sub_device": SUBDEV_BMS,
+        }
+    for entity_key, definition in optional_bms_numbers.items():
+        register_key = definition["register"]
+        if register_key not in optional_registers:
+            continue
+        optional_registers[register_key].update(
+            {
+                "writable": True,
+                "min": definition["min"],
+                "max": definition["max"],
+                "step": definition["step"],
+            }
+        )
+        optional_sensors.pop(register_key, None)
+
+    optional_bms_numbers = {
+        entity_key: {
+            key: value
+            for key, value in definition.items()
+            if key not in {"min", "max", "step"}
+        }
+        | {"sub_device": SUBDEV_BMS}
+        for entity_key, definition in optional_bms_numbers.items()
+        if definition["register"] in optional_registers
+    }
+
     # Merge static + dynamic registers
     register_map = {
         **_IWR_STATIC_REGISTER_MAP,
@@ -8029,8 +8107,16 @@ def get_iwr_device_config(
         **_IWR_STATIC_BINARY_SENSORS,
         **_build_zone_binary_sensors(zones),
     }
-    numbers = {**_IWR_STATIC_NUMBERS, **_build_zone_numbers(zones)}
-    selects = {**_IWR_STATIC_SELECTS, **_build_zone_selects(zones)}
+    numbers = {
+        **_IWR_STATIC_NUMBERS,
+        **_build_zone_numbers(zones),
+        **optional_bms_numbers,
+    }
+    selects = {
+        **_IWR_STATIC_SELECTS,
+        **_build_zone_selects(zones),
+        **optional_bms_selects,
+    }
     times = _IWR_STATIC_TIMES
     climates = _build_zone_climates(zones)
 

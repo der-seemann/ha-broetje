@@ -1,7 +1,8 @@
-"""Source-backed optional GTW-08 subsystem sensor definitions.
+"""Source-backed optional GTW-08 subsystem definitions.
 
-Manufacturer R/W metadata is retained for audit, but this integration exposes
-these optional rows as read-only sensors. TWH/BMS remain manual opt-ins.
+Optional rows default to read-only sensors. The IWR config builder promotes
+only source-bounded BMS controls to number/select entities after the user
+explicitly enables the optional BMS feature. TWH/BMS remain manual opt-ins.
 """
 
 from __future__ import annotations

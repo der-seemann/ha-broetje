@@ -56,7 +56,19 @@ def test_optional_register_csv_rows_match_generated_maps() -> None:
         assert row is not None, address
         assert row["datatype"] == spec["data_type"], address
         assert row["rw_spec"] == spec["source_access"], address
-        assert row["rw_implemented"] == "R", address
+        if spec["key"] in {
+            "manufacturer_bms_21020_raw",
+            "manufacturer_bms_21021_raw",
+            "manufacturer_bms_21022_raw",
+            "manufacturer_bms_21023_raw",
+            "manufacturer_bms_21025_raw",
+            "manufacturer_bms_21026_ep014",
+        }:
+            assert row["rw_implemented"].startswith("RW "), address
+        elif spec["key"] in {"manufacturer_bms_21024_raw", "manufacturer_bms_21028_ap110", "manufacturer_bms_21030_gp017"}:
+            assert row["rw_implemented"].startswith("RO retained"), address
+        else:
+            assert row["rw_implemented"] == "R", address
 
 
 def test_optional_translation_keys_exist_in_both_locales() -> None:
@@ -140,6 +152,42 @@ def test_cascade_interval_catalog_row_matches_source_spec() -> None:
     assert row["min_max"] == "1-9999"
     assert row["rw_spec"] == "R/W"
     assert "RW entity" in row["rw_implemented"]
+
+
+def test_complex_and_conflicting_catalog_entries_are_explicitly_unsupported() -> None:
+    with (ROOT / "custom_components/broetje_heating/register_map.csv").open(newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    by_name = {row["ha_sensor_name"]: row for row in rows}
+    schedule = by_name["source_zones x12_689_zone1"]
+    assert schedule["datatype"] == "octet_string"
+    assert schedule["size"] == "10"
+    assert schedule["rw_spec"] == "R/W"
+    assert "unsupported" in schedule["rw_implemented"]
+    cp280 = by_name["source_zones x12_981_zone1"]
+    assert "conflict" in cp280["rw_implemented"]
+    assert "universal model gate" in cp280["rw_implemented"]
+    cp280_rows = [row for row in rows if row["display_code"] == "CP280 to CP289"]
+    assert len(cp280_rows) == 12
+    assert all("conflict" in row["rw_implemented"] for row in cp280_rows)
+    zone_programs = [row for row in rows if row["category"] == "Zones X12" and row["datatype"] == "octet_string"]
+    buffer_programs = [row for row in rows if row["category"] == "BufferTank" and row["datatype"] == "octet_string"]
+    assert len(zone_programs) == 372
+    assert len(buffer_programs) == 7
+    reset = next(row for row in rows if row["register"] == "200")
+    assert "destructive" in reset["rw_implemented"]
+
+
+def test_zone_dhw_temperatures_are_read_only_typed_sensors() -> None:
+    module = _load_iwr_module()
+    registers = module._build_zone_registers([1, 3])
+    sensors = module._build_zone_sensors([1, 3])
+    for key, address in (("zone1_dhw_tank_temp_bottom", 1119), ("zone1_dhw_tank_temp_top", 1120),
+                         ("zone3_dhw_tank_temp_bottom", 2143), ("zone3_dhw_tank_temp_top", 2144)):
+        register = registers[key]
+        assert register["address"] == address
+        assert register["data_type"] == "int16"
+        assert "writable" not in register
+        assert key in sensors
 
 
 def _load_iwr_module():
@@ -291,3 +339,54 @@ def test_optional_signed_decoding_and_sentinels() -> None:
     assert decode(decoder, [0xFFFF], {"data_type": "int8", "scale": 0.1}) is None
     assert decode(decoder, [0xFF9C], {"data_type": "int16", "scale": 0.1}) == -10.0
     assert decode(decoder, [7], {"data_type": "enum8", "scale": 1}) == 7
+
+
+def test_source_bounded_bms_parameters_become_feature_gated_controls() -> None:
+    module = _load_iwr_module()
+    config = module.get_iwr_device_config(features={module.FEATURE_BMS: True})
+
+    for key, bounds in {
+        "manufacturer_bms_21022_raw": (0, 255, 1),
+        "manufacturer_bms_21023_raw": (0, 100, 1),
+    }.items():
+        register = config["register_map"][key]
+        assert register["writable"] is True
+        assert (register["min"], register["max"], register["step"]) == bounds
+        assert not any(sensor.get("register") == key for sensor in config["sensors"].values())
+    assert config["numbers"]["manufacturer_bms_21022_fallback_minutes"]["register"] == "manufacturer_bms_21022_raw"
+    assert config["numbers"]["manufacturer_bms_21023_fallback_power"]["register"] == "manufacturer_bms_21023_raw"
+
+    enum_bounds = {
+        "manufacturer_bms_21020_raw": (0, 1),
+        "manufacturer_bms_21021_raw": (0, 2),
+        "manufacturer_bms_21025_raw": (0, 10),
+        "manufacturer_bms_21026_ep014": (0, 2),
+    }
+    for register_key, bounds in enum_bounds.items():
+        register = config["register_map"][register_key]
+        assert register["writable"] is True
+        assert (register["min"], register["max"]) == bounds
+        assert not any(sensor.get("register") == register_key for sensor in config["sensors"].values())
+    assert len(config["selects"]) >= len(enum_bounds)
+
+    # Entries with no bounded engineering range remain sensors, and the
+    # optional BMS group stays hidden until the user selects it.
+    assert "manufacturer_bms_21024_raw" in config["sensors"]
+    assert "manufacturer_bms_21028_ap110" in config["sensors"]
+    assert "manufacturer_bms_21030_gp017" in config["sensors"]
+    disabled = module.get_iwr_device_config(features={module.FEATURE_BMS: False})
+    assert "manufacturer_bms_21022_raw" not in disabled["register_map"]
+    assert not any(key.startswith("manufacturer_bms_") for key in disabled["numbers"])
+    assert not any(key.startswith("manufacturer_bms_") for key in disabled["selects"])
+
+    for locale in ("en", "de"):
+        translations = json.loads(
+            (ROOT / f"custom_components/broetje_heating/translations/{locale}.json").read_text()
+        )["entity"]
+        assert {"bms_fallback_minutes", "bms_fallback_power"} <= translations["number"].keys()
+        assert {
+            "bms_fallback_mode",
+            "bms_fallback_strategy",
+            "bms_fallback_demand_type",
+            "bms_ten_volt_input_mode",
+        } <= translations["select"].keys()

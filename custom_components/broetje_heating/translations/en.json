@@ -3297,6 +3297,12 @@
       },
       "cascade_producer_switch_interval": {
         "name": "Cascade producer switching interval"
+      },
+      "bms_fallback_minutes": {
+        "name": "BMS fallback heat demand duration"
+      },
+      "bms_fallback_power": {
+        "name": "BMS fallback power setpoint"
       }
     },
     "time": {
@@ -3480,6 +3486,18 @@
           "manual": "Manual",
           "off": "Off"
         }
+      },
+      "bms_fallback_mode": {
+        "name": "BMS heat demand after communication error"
+      },
+      "bms_fallback_strategy": {
+        "name": "BMS fallback strategy"
+      },
+      "bms_fallback_demand_type": {
+        "name": "BMS fallback heat demand type"
+      },
+      "bms_ten_volt_input_mode": {
+        "name": "0–10 V input: temperature or power control"
       }
     }
   }
