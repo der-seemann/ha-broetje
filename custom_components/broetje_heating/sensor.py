@@ -108,6 +108,7 @@ class BroetjeSensor(BroetjeEntity, SensorEntity):
             entity_key,
             zone_number=sensor_config.get("zone_number"),
             sub_device=sensor_config.get("sub_device"),
+            writable_as_config=False,
         )
 
         self._register_key = sensor_config["register"]
