@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.16.0-beta.5
+- Fix: Show the HK3 room setpoint as a numeric box and preserve two-decimal precision for the CU return temperature.
+- Feat: Expose the HK3 fixed-flow setpoint, heating-curve slope, and footpoint as writable numbers with manufacturer-backed ranges and steps.
+- Feat: Add bounded cascade producer switching interval register 7012, gated by the cascade feature.
+- Feat: Expose six bounded BMS control parameters only when BMS is explicitly enabled; parameters without safe documented bounds remain read-only.
+- Docs: Add 441 manufacturer register rows missing from the live catalog, with structured, conflicting, reserved, and destructive entries marked as unsupported where appropriate. Catalog-only rows do not create entities or polling.
+
 ## v0.16.0-beta.3
 - Fix: Interpret GTW-08 buffer register 7604 as requested power percentage, with a raw value of 20 exposed as 20% instead of 0.2.
 
