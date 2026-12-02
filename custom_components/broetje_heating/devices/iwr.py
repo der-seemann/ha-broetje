@@ -5971,13 +5971,18 @@ def _build_zone_registers(zones: list[int]) -> dict[str, Any]:
             "max": 2,
         }
         # CP01X - Zone fixed flow setpoint (UINT16, 0.01°C, Tab.37)
+        # Official BLW Eco manual: CIRCC CP011 range is 7..100°C.
         registers[f"{prefix}_fixed_flow_setpoint"] = {
             "address": ZONE_ADDRESSES["CP01X"][z],
             "type": REG_HOLDING,
             "count": 1,
             "data_type": "uint16",
             "scale": IWR_SCALE_TEMP,
-            **({"writable": True, "step": 0.01} if zn == 3 else {}),
+            **(
+                {"writable": True, "min": 7.0, "max": 100.0, "step": 0.01}
+                if zn == 3
+                else {}
+            ),
         }
         # CP20X - Zone room temp setpoint manual (UINT16, 0.1°C, Tab.43, R/W)
         registers[f"{prefix}_room_setpoint_manual"] = {
@@ -5992,6 +5997,7 @@ def _build_zone_registers(zones: list[int]) -> dict[str, Any]:
             "step": 0.5,
         }
         # CP23X - Heating curve gradient (UINT8, resolution 0.1, Tab.39)
+        # Official BLW Eco manual: CP231 range is 0..4 (0.1 increments).
         registers[f"{prefix}_heating_curve_gradient"] = {
             "address": ZONE_ADDRESSES["CP23X"][z],
             "type": REG_HOLDING,
@@ -5999,16 +6005,25 @@ def _build_zone_registers(zones: list[int]) -> dict[str, Any]:
             "data_type": "uint16",
             "scale": 0.1,
             **({"sentinel_values": [0x00FF]} if zn == 2 else {}),
-            **({"writable": True, "step": 0.1} if zn == 3 else {}),
+            **(
+                {"writable": True, "min": 0.0, "max": 4.0, "step": 0.1}
+                if zn == 3
+                else {}
+            ),
         }
         # CP21X - Heating curve footpoint (UINT16, 0.1°C, Tab.40)
+        # Official BLW Eco manual: CIRCC CP211 range is 15..90°C.
         registers[f"{prefix}_heating_curve_footpoint"] = {
             "address": ZONE_ADDRESSES["CP21X"][z],
             "type": REG_HOLDING,
             "count": 1,
             "data_type": "uint16",
             "scale": IWR_SCALE_ROOM_TEMP,
-            **({"writable": True, "step": 0.1} if zn == 3 else {}),
+            **(
+                {"writable": True, "min": 15.0, "max": 90.0, "step": 0.1}
+                if zn == 3
+                else {}
+            ),
         }
 
         # ===== New zone registers from German spec 7740782-01 =====
