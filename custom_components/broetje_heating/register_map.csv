@@ -944,6 +944,7 @@
 "Zones - Measurements","6746","1","bool","Zone 12 electrical backup output","Heizkreis 12 Elektro-Backup Ausgang","zone12_electrical_backup_output","","0-1","mdi:lightning-bolt","","German parameter list","R","R"
 "Zones - Measurements","6747","2","uint32","Zone 12 pump hours","Heizkreis 12 Pumpenbetriebsstunden","zone12_pump_hours","h","0-4294967295","mdi:clock-outline","","GTW-08 spec","R","R"
 "Zones - Measurements","6749","2","uint32","Zone 12 pump starts","Heizkreis 12 Pumpenstarts","zone12_pump_starts","","0-4294967295","mdi:counter","","GTW-08 spec","R","R"
+"Cascade","7012","1","uint16","Interval time producer switch","Intervallzeit Erzeugerwechsel","cascade_producer_switch_interval","h","1-9999","mdi:timer-cog","1","GTW-08 spec Tab.46 / NP281","R/W","RW entity (cascade feature)"
 "Cascade","7100","1","uint16","Producer active number","Anzahl aktive Erzeuger","cascade_producer_active_number","","0-65535","mdi:counter","","GTW-08 spec","R","R"
 "Cascade","7101","1","int16","Cascade flow temperature","Kaskade Vorlauftemperatur","cascade_flow_temperature","°C","-32768-32767","","0.01","GTW-08 spec","R","R"
 "Cascade","7102","1","uint16","Number of producers recognised in the cascade","Anzahl erkannter Erzeuger in der Kaskade","cascade_number_of_producers","","0-65535","mdi:counter","","GTW-08 spec","R","R"

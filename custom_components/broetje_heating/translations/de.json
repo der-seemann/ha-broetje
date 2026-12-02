@@ -3303,6 +3303,9 @@
       },
       "zone_heating_curve_footpoint": {
         "name": "Heizkreis {zone} Heizkurve Fußpunkt"
+      },
+      "cascade_producer_switch_interval": {
+        "name": "Intervall Erzeugerwechsel Kaskade"
       }
     },
     "time": {

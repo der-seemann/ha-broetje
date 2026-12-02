@@ -3294,6 +3294,9 @@
       },
       "zone_room_setpoint_manual": {
         "name": "Zone {zone} room setpoint"
+      },
+      "cascade_producer_switch_interval": {
+        "name": "Cascade producer switching interval"
       }
     },
     "time": {

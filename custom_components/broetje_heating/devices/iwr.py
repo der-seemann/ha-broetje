@@ -221,6 +221,7 @@ IWR_STATIC_ENTITY_CLASSIFICATION: Final[dict[str, tuple[str | None, bool]]] = {
     "cascade_requested_power_heat_demand": ("diagnostic", True),
     "cascade_requested_power_percentage": ("diagnostic", True),
     "cascade_time_to_start_next_stage": ("diagnostic", True),
+    "cascade_producer_switch_interval": ("diagnostic", False),
     "cascade_primary_pump_relay_active": ("diagnostic", True),
     "cascade_secondary_pump_relay_active": ("diagnostic", True),
     "cascade_system_state": ("diagnostic", True),
@@ -2680,6 +2681,19 @@ _IWR_STATIC_REGISTER_MAP: Final = {
         "count": 1,
         "data_type": "uint16",
         "scale": 1,
+    },
+    # NP281, GTW-08 spec Tab. 46: producer switching interval, hours, R/W.
+    # The cascade feature filter prevents exposing this on non-cascade systems.
+    "cascade_producer_switch_interval": {
+        "address": 7012,
+        "type": REG_HOLDING,
+        "count": 1,
+        "data_type": "uint16",
+        "scale": 1,
+        "writable": True,
+        "min": 1,
+        "max": 9999,
+        "poll_profile": "slow",
     },
     "cascade_primary_pump_relay_active": {
         "address": 7157,
@@ -7270,6 +7284,13 @@ def _build_zone_numbers(zones: list[int]) -> dict[str, Any]:
 
 # Static (non-zone) number entities for the IWR device.
 _IWR_STATIC_NUMBERS: Final[dict[str, Any]] = {
+    "cascade_producer_switch_interval": {
+        "register": "cascade_producer_switch_interval",
+        "translation_key": "cascade_producer_switch_interval",
+        "unit": "h",
+        "mode": "box",
+        "sub_device": SUBDEV_CASCADE,
+    },
     # BP014/BP019 and BP015/BP003/BP004/BP005/BP013 (BufferTank, R/W).
     "buffer_hysteresis_start": {
         "register": "buffer_hysteresis_start",

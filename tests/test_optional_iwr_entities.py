@@ -112,6 +112,36 @@ def test_optional_features_are_filtered_independently() -> None:
         assert set(filter_map(fixtures, {feature: True}, None)) == {key}
 
 
+def test_cascade_producer_switch_interval_is_gated_and_bounded() -> None:
+    module = _load_iwr_module()
+    config = module.get_iwr_device_config(features={module.FEATURE_CASCADE: True})
+    register = config["register_map"]["cascade_producer_switch_interval"]
+    number = config["numbers"]["cascade_producer_switch_interval"]
+    assert register["address"] == 7012
+    assert register["data_type"] == "uint16"
+    assert register["count"] == 1
+    assert register["writable"] is True
+    assert (register["min"], register["max"]) == (1, 9999)
+    assert (number["unit"], number["mode"]) == ("h", "box")
+
+    without_cascade = module.get_iwr_device_config(
+        features={module.FEATURE_CASCADE: False}
+    )
+    assert "cascade_producer_switch_interval" not in without_cascade["register_map"]
+    assert "cascade_producer_switch_interval" not in without_cascade["numbers"]
+
+
+def test_cascade_interval_catalog_row_matches_source_spec() -> None:
+    with (ROOT / "custom_components/broetje_heating/register_map.csv").open(newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    row = next(item for item in rows if item["register"] == "7012")
+    assert row["datatype"] == "uint16"
+    assert row["unit"] == "h"
+    assert row["min_max"] == "1-9999"
+    assert row["rw_spec"] == "R/W"
+    assert "RW entity" in row["rw_implemented"]
+
+
 def _load_iwr_module():
     package_name = PACKAGE
     package = types.ModuleType(package_name)
