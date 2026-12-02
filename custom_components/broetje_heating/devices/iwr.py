@@ -8037,22 +8037,37 @@ def get_iwr_device_config(
     }
     optional_bms_select_specs = {
         "manufacturer_bms_21020_fallback_mode": (
-            "manufacturer_bms_21020_raw", "bms_fallback_mode", 0, 1
+            "manufacturer_bms_21020_raw",
+            "bms_fallback_mode",
+            0,
+            1,
         ),
         "manufacturer_bms_21021_fallback_strategy": (
-            "manufacturer_bms_21021_raw", "bms_fallback_strategy", 0, 2
+            "manufacturer_bms_21021_raw",
+            "bms_fallback_strategy",
+            0,
+            2,
         ),
         "manufacturer_bms_21025_fallback_demand_type": (
-            "manufacturer_bms_21025_raw", "bms_fallback_demand_type", 0, 10
+            "manufacturer_bms_21025_raw",
+            "bms_fallback_demand_type",
+            0,
+            10,
         ),
         "manufacturer_bms_21026_ten_volt_input_mode": (
-            "manufacturer_bms_21026_ep014", "bms_ten_volt_input_mode", 0, 2
+            "manufacturer_bms_21026_ep014",
+            "bms_ten_volt_input_mode",
+            0,
+            2,
         ),
     }
     optional_bms_selects: dict[str, dict[str, Any]] = {}
-    for entity_key, (register_key, translation_key, minimum, maximum) in (
-        optional_bms_select_specs.items()
-    ):
+    for entity_key, (
+        register_key,
+        translation_key,
+        minimum,
+        maximum,
+    ) in optional_bms_select_specs.items():
         if register_key not in optional_registers:
             continue
         optional_registers[register_key].update(
