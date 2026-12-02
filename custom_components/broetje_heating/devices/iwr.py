@@ -7075,7 +7075,7 @@ _ZONE_NUMBER_DEFINITIONS: Final[dict[str, dict[str, Any]]] = {
         "translation_key": "zone_room_setpoint_manual",
         "device_class": "temperature",
         "unit": "°C",
-        "mode": "slider",
+        "mode": "box",
     },
     "dhw_comfort_setpoint": {
         "translation_key": "zone_dhw_comfort_setpoint",

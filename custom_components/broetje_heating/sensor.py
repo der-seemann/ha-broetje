@@ -111,6 +111,10 @@ class BroetjeSensor(BroetjeEntity, SensorEntity):
         )
 
         self._register_key = sensor_config["register"]
+        self._temperature_precision = 1
+        if self._register_key == "cu_return_temperature":
+            self._temperature_precision = 2
+            self._attr_suggested_display_precision = self._temperature_precision
         self._apply_dynamic_enabled_default(self._register_key)
         self._attr_translation_key = sensor_config.get("translation_key", entity_key)
         self._value_format = sensor_config.get("value_format")
@@ -230,9 +234,8 @@ class BroetjeSensor(BroetjeEntity, SensorEntity):
             )
             return f"{category_name}-{variant:02d}"
 
-        # Round temperature values to 1 decimal
         if self._attr_device_class == SensorDeviceClass.TEMPERATURE:
-            return round(value, 1)
+            return round(value, self._temperature_precision)
 
         # Round pressure values to 2 decimals
         if self._attr_device_class == SensorDeviceClass.PRESSURE:
