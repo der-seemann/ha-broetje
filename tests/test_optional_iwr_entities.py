@@ -465,7 +465,7 @@ def test_source_bounded_bms_parameters_become_feature_gated_controls() -> None:
         } <= translations["select"].keys()
 
 
-def test_hk3_writable_registers_keep_valid_read_only_sensor_aliases() -> None:
+def test_hk3_writable_registers_expose_expected_sensor_aliases() -> None:
     module = _load_iwr_module()
     config = module.get_iwr_device_config(zones=[2, 3])
     suffixes = (
@@ -476,8 +476,12 @@ def test_hk3_writable_registers_keep_valid_read_only_sensor_aliases() -> None:
     for suffix in suffixes:
         sensor_key = f"zone3_{suffix}"
         register_key = sensor_key
-        assert sensor_key in config["sensors"]
-        assert config["sensors"][sensor_key]["register"] == register_key
+        if suffix == "heating_curve_gradient":
+            # Register 1698 must have exactly one entity: the writable number.
+            assert sensor_key not in config["sensors"]
+        else:
+            assert sensor_key in config["sensors"]
+            assert config["sensors"][sensor_key]["register"] == register_key
         assert config["register_map"][register_key]["writable"] is True
         assert sensor_key in config["numbers"]
         assert config["numbers"][sensor_key]["register"] == register_key

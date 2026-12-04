@@ -8138,7 +8138,14 @@ def get_iwr_device_config(
     # Remove sensor entries for registers that now have number/select entities
     for key in list(sensors):
         suffix = key.split("_", 1)[1] if "_" in key else key
-        if key in _WRITABLE_STATIC_SENSOR_KEYS or suffix in _WRITABLE_ZONE_SENSOR_KEYS:
+        # The HK3 curve gradient has a dedicated Number entity. Keep the
+        # legacy aliases for the other writable zone controls, but do not
+        # expose a second entity for register 1698.
+        if (
+            key in _WRITABLE_STATIC_SENSOR_KEYS
+            or suffix in _WRITABLE_ZONE_SENSOR_KEYS
+            or key == "zone3_heating_curve_gradient"
+        ):
             del sensors[key]
 
     register_map = _filter_iwr_register_map(register_map, features, zone_details)
