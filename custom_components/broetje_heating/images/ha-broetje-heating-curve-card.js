@@ -11,8 +11,16 @@ const CURVE_KEYS = {
 
 function readOverrides(config = {}) {
   const overrides = { ...(config.overrides || {}) };
+  const legacyKeys = {
+    footpoint: "footpoint_entity",
+    gradient: "gradient_entity",
+    maximum: "max_flow_entity",
+    outdoor: "outdoor_temperature_entity",
+    live: "live_flow_target_entity",
+  };
   for (const key of Object.keys(CURVE_KEYS)) {
-    if (config[`${key}_entity`]) overrides[key] = config[`${key}_entity`];
+    const entityId = config[`${key}_entity`] || config[legacyKeys[key]];
+    if (entityId) overrides[key] = entityId;
   }
   return overrides;
 }
