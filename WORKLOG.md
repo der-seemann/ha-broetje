@@ -3,6 +3,14 @@
 Stand: 2026-05-19
 Arbeitsregel: kleine Schritte, eine Aufgabe pro Commit, keine RW-Schreibtests ohne Davids Rückfrage, keine alten YAML-/Template-Configs löschen.
 
+## Release- und Live-Stand 2026-12-04
+
+- Beta-5-Kandidat `0.16.0-beta.5` ist im isolierten Zweig `codex/beta4-live-baseline-20261202` vorbereitet. Er enthält alle im Kandidaten abgeglichenen Beta-4-Live-Patches plus den Herstellerregister-Katalog, HK3-Steuerungen, BMS-Controls und Cascade-7012-Control. Der letzte Codefix `793f929` entfernt den Sensor-Alias für HK3-Steigung (Register 1698); der Number-Regler bleibt die einzige erzeugte Entity für dieses Register.
+- Live-HA führt bereits Manifest Beta 5 und hat nur den Sensor über die HA-Entity-Registry (`disabled_by=user`) deaktiviert. Das ist eine reversible UI-Überbrückung. Ein Hashvergleich über 25 Integrationsdateien fand 24 bytegleich; einzig `devices/iwr.py` weicht noch vom neuesten Kandidaten ab. Keine physischen Registerwrites.
+- Beta 5 ist nicht auf GitHub veröffentlicht. Aktuell wartet die Veröffentlichung auf die Benutzerentscheidung zum dokumentierten Restumfang. Release- und Prüfnachweise: [`docs/beta5-release-readiness-2026-12-04.md`](docs/beta5-release-readiness-2026-12-04.md).
+- Offene/absichtlich nicht als Entities behandelte Punkte: strukturierte Zeitprogramme (`OCTET_STRING`), die zwölf CP280-Zonenzeilen mit unklarer Adresszuordnung, AP059/Reg. 12, destruktiver Discovery-Reset/Reg. 200, BMS 21024/21028/21030 ohne sichere Bereichs-/Präsenzgrenzen sowie nicht auflösbare Metadatenlücken. HK2 1160/1186/1187 bleiben Sensor-only. Cascade 7012 ist im Kandidaten nach GTW-08 Spec Tab. 46 enthalten, trotz abweichender Excel-Byteangabe; am Gerät nicht schreibgetestet.
+- PR #10 (`52eed836`) ist weiterhin offen, sein CU-Rücklauftemperatur-Präzisionspatch ist aber bereits im Beta-4-Live-Baseline-Commit und damit im Beta-5-Kandidaten enthalten. Für die Raumtemperaturskala 1104 bleibt der Herstellerfaktor 0,1: Live HK3-Beispiel 2128 raw 205 = 20,5 °C; benachbartes Register 2129 mit separatem Faktor 0,01 lieferte raw 1880 = 18,8 °C. Die alternative Änderung `05ca28b` würde 2128 fälschlich als 2,05 °C skalieren.
+
 ## Phase 0 — Vorbereitung
 - [x] Fork mit Upstream syncen (`git fetch upstream`, FF-merge, push origin)
 - [x] WORKLOG.md mit Aufgabencheckliste anlegen
