@@ -1,5 +1,5 @@
 /* Read-only Lovelace heating-curve preview for Brötje IWR zones. */
-const CARD_VERSION = "1.1.0";
+const CARD_VERSION = "1.1.1";
 const INTEGRATION_DOMAIN = "broetje_heating";
 const CURVE_KEYS = {
   footpoint: { suffix: "heating_curve_footpoint", domains: ["number", "sensor"] },
@@ -226,7 +226,7 @@ class HaBroetjeHeatingCurveCard extends HTMLElement {
       return Math.max(-20, Math.min(20, 20 - ((p.x - 78) / (800 - 78 - 28)) * 40));
     };
     const set = t => {
-      this._previewOutdoor = Math.round(t * 2) / 2;
+      this._previewOutdoor = Math.round(t * 10) / 10;
       this._updatePoint();
     };
     handle.addEventListener("pointerdown", e => {
