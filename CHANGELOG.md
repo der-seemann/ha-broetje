@@ -1,7 +1,7 @@
 # Changelog
 
 ## v0.16.0-beta.5
-- Fix: Show the HK3 room setpoint as a numeric box and preserve two-decimal precision for the CU return temperature.
+- Fix: Show the HK3 room setpoint as a numeric box and display CU return temperature to one decimal place, matching CU flow temperature. The source register remains decoded at 0.01 °C precision.
 - Feat: Expose the HK3 fixed-flow setpoint, heating-curve slope, and footpoint as writable numbers with manufacturer-backed ranges and steps.
 - Fix: Preserve the existing HK3 fixed-flow and footpoint sensor aliases as valid diagnostics; expose the heating-curve slope only as its writable number control.
 - Feat: Add bounded cascade producer switching interval register 7012, gated by the cascade feature.

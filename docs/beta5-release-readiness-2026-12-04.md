@@ -5,20 +5,28 @@
 - Candidate manifest version: `0.16.0-beta.5`.
 - Source candidate: branch `codex/beta4-live-baseline-20261202`; relevant implementation commits include the HK3 slope fix `793f929` and earlier compatibility fix `01776d6`.
 - GitHub `main` is still `616cbc272007723abd2dce4ee067fc95bf31e1ef` (2026-11-06). The latest published GitHub release found is `v0.15.1`; the latest prerelease found is `v0.16.0-beta.0`. Beta 5 has not been tagged or published.
-- PR #10, “Preserve CU return temperature precision,” remains open at `52eed8362f33a5e97aed59415772a8ab616cdfa2`. Its `sensor.py` precision change is already present in the candidate through the live Beta 4 baseline commit `4df25d1`; no additional PR patch is needed for Beta 5.
-- No GitHub publication has been made. Publication remains pending the user’s scope decision on the unsupported and unvalidated items below.
+- PR #10, “Preserve CU return temperature precision,” was verified against its current diff and closed as superseded. The two-decimal special display is not retained: the register remains decoded at 0.01 °C, while the HA sensor rounds CU return temperature to one decimal place, matching CU flow temperature. A focused regression test covers both the retained register scale and the displayed value.
+- No GitHub publication has been made. Publication remains pending the user’s scope decision on the unsupported and unvalidated items below, and inclusion of the live card asset in the release branch.
 
 ## Live HA state and source parity
 
-Production HA is running manifest version `0.16.0-beta.5`. A strict-TLS tree comparison covered 25 source files in the live integration and 25 in the release candidate. Twenty-four files match byte-for-byte. The only difference is `devices/iwr.py`:
+Production HA is running manifest version `0.16.0-beta.5`. After the explicitly authorized single Core restart, a strict-TLS tree comparison found all 25 versioned integration files byte-identical to the candidate. A separately installed curve-card asset brings the live integration directory to 26 files. The asset is not yet in the Beta 5 Git branch and must be added there before publishing, so all deployed code is represented in the release.
 
-| File | Release candidate SHA-256 | Live HA SHA-256 |
-|---|---|---|
-| `devices/iwr.py` | `e39d1ea371866c04939b47f577f52d9281258eb01d9d0bff7bbabca955e85f14` | `3d574f86cf6097dc788420caa09accb164e63f3b935a0206e72be8df5e122c48` |
+The registered static path returns the curve card from HA:
 
-The candidate source removes only `zone3_heating_curve_gradient` from the generated Sensor definitions. In HA, the former read-only entity `sensor.brotje_zone_3_heizkreis_3_heizkurve_steilheit` was disabled through the standard entity registry with `disabled_by=user`; the change is reversible. It no longer appears in active states. The writable Number `number.garten_brotje_hk1_heizkreis_3_heizkurve_steilheit` remains enabled, available at `0.9`, register address `1698`, `last_read_status=ok`.
+- URL path: `/local/broetje_heatpump/ha-broetje-heating-curve-card.js`
+- HTTP: `200`, content type `text/javascript`, 25,268 bytes
+- SHA-256: `ac28dc4608fa933c077b81f4d43ff457fe065e1df3c5a9c98e04fb150cab7477`
 
-This registry setting is a live UI workaround, not a source-code deployment. The live package will match the candidate only after a separately authorized deployment. No physical Modbus register writes were made.
+The candidate source removes `zone3_heating_curve_gradient` from generated Sensor definitions. After the restart, the old sensor ID is absent from both active states and the entity registry; only `number.garten_broetje_hk1_heizkreis_3_heizkurve_steilheit` remains for register `1698`. Live Number values and read status:
+
+| Entity | Value | Address | Read status |
+|---|---:|---:|---|
+| `number.garten_broetje_hk1_heizkreis_3_vorlaufsollwert_fest` | 40.0 | 1672 | `ok` |
+| `number.garten_broetje_hk1_heizkreis_3_heizkurve_steilheit` | 0.9 | 1698 | `ok` |
+| `number.garten_broetje_hk1_heizkreis_3_heizkurve_fusspunkt` | 22.0 | 1699 | `ok` |
+
+No physical Modbus register writes were made. The sole authorized Core restart completed; no further restart is part of this deployment.
 
 ## Register 1698 and duplicate-entity change
 
@@ -45,8 +53,8 @@ The Beta 5 catalog records source rows without automatically creating entities o
 | Cooling flow setpoint CP280 | 12 zone rows in `Zones X12` | Catalog only. The Excel mapping conflicts with the older parameter list’s reserved range `981–1099`; a newer BLW manual documents CP280/281 values but does not settle the zone-to-address mapping. |
 | Alternative Modbus mapping | `12` / AP059 | Not exposed; behavior and effect on the active protocol mapping are not established. |
 | Discovery table reset | `200` | Not exposed as an entity or service; it is a destructive command. |
-| BMS values with incomplete safe bounds/guards | `21024`, `21028`, `21030` | Remain read-only: no documented safe temperature range, sensor-presence guard, or maximum kW bound respectively. Six other bounded BMS controls are feature-gated and use the typed write path. |
-| HK2 values recorded as R/W by the workbook | `1160`, `1186`, `1187` | Live audit showed Sensor-only registry entries, disabled by the integration. No device write validation was done. |
+| BMS values with incomplete safe bounds/guards | `21024` “Ersatz-Temperatursollwert”, `21028` “Zweiten Rücklauffühler aktivieren”, `21030` “Maximale Kesselleistung bei maximalen Brennereinstellungen” | Remain read-only: no documented safe temperature range, per-sensor presence guard, or maximum kW bound respectively. Six other bounded BMS controls are feature-gated and use the typed write path. |
+| HK2 values recorded as R/W by the workbook | `1160` “Heizkreis 2 Vorlaufsollwert (fest)”, `1186` “Heizkreis 2 Heizkurve Steilheit”, `1187` “Heizkreis 2 Heizkurve Fußpunkt” | Source catalog currently marks each R/R and retains them as sensors. Live audit showed Sensor-only registry entries, disabled by the integration. No device write validation was done. |
 | Metadata gaps | `305–339`, `343–349`; workbook row `438` | No reliable parameter metadata for the ranges; row 438 is blank. No entity is inferred. |
 
 The Excel audit also identifies reserved/source-only rows and raw optional-module parameters that remain read-only. Their row-level dispositions are in the project workspace record `worklog/ha-broetje-excel-vs-live-audit-2026-12-02.md` and matrix `worklog/data/ha-broetje-gtw08-register-audit-2026-12-02.csv`. Register `7012` / NP281 is now in the candidate as a cascade-gated Number based on GTW-08 Spec Tab. 46 (`UINT16`, hours, `1–9999`); the workbook’s four-byte declaration still conflicts, so the implementation choice is source-backed but not hardware-write validated.
