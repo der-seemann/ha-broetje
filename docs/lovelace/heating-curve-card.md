@@ -19,7 +19,7 @@ This is a visualization of that formula, not a claim that every SCB firmware mod
 The JS file is packaged in `custom_components/broetje_heating/images`, which the integration already serves at `/local/broetje_heatpump`. A fresh HACS integration install therefore includes the card asset; no separate `/config/www` copy is needed.
 
 1. Install/update ha-broetje through HACS and reload the integration so its static path is active.
-2. In **Settings → Dashboards → Resources**, add `/local/broetje_heatpump/ha-broetje-heating-curve-card.js?v=1.1.0` as a JavaScript module.
+2. In **Settings → Dashboards → Resources**, add `/local/broetje_heatpump/ha-broetje-heating-curve-card.js?v=1.1.1` as a JavaScript module.
 3. Refresh the browser and add a manual card. The visual card editor asks for the Heizkreis; the three main parameters are discovered automatically.
 
 For a YAML-managed dashboard, add the module under `lovelace: resources` instead of using the Resources screen. Updating the integration also updates the packaged card asset; the version query string helps the browser fetch the new asset after an update.
