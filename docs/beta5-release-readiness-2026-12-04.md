@@ -1,22 +1,23 @@
-# Beta 5 release readiness — 2026-12-04
+# Beta 5 release readiness — 2026-12-05
 
 ## Candidate and publication status
 
 - Candidate manifest version: `0.16.0-beta.5`.
-- Source candidate: branch `codex/beta4-live-baseline-20261202`; relevant implementation commits include the HK3 slope fix `793f929` and earlier compatibility fix `01776d6`.
-- GitHub `main` is still `616cbc272007723abd2dce4ee067fc95bf31e1ef` (2026-11-06). The latest published GitHub release found is `v0.15.1`; the latest prerelease found is `v0.16.0-beta.0`. Beta 5 has not been tagged or published.
+- Source candidate: branch `codex/beta4-live-baseline-20261202`; it includes the live Beta 4 baseline, Beta 5 integration changes, the approved HK2/BMS additions, and all three heating-curve-card commits from PR #11.
+- Publication target is the user's fork `der-seemann/ha-broetje`. Its `main` is still `616cbc272007723abd2dce4ee067fc95bf31e1ef` (2026-11-06; manifest `0.16.0-beta.3`). The latest published release found is `v0.15.1`; the latest prerelease is `v0.16.0-beta.0`. The configured upstream `henrywiechert/ha-broetje` is a separate, older release lineage: `main` `d5a46f63ad08168fffd86cf8164c6947ba87c19d`, dated 2026-10-30, manifest `v0.4.15`; the branches share ancestor `1ff7e5b` and have diverged. No upstream merge was made; this release preserves the fork's newer code and version line.
 - PR #10, “Preserve CU return temperature precision,” was verified against its current diff and closed as superseded. The two-decimal special display is not retained: the register remains decoded at 0.01 °C, while the HA sensor rounds CU return temperature to one decimal place, matching CU flow temperature. A focused regression test covers both the retained register scale and the displayed value.
-- No GitHub publication has been made. Publication remains pending the user’s scope decision on the unsupported and unvalidated items below, and inclusion of the live card asset in the release branch.
+- PR #11 contains the heating-curve card source and installation instructions; its three commits are included in this candidate. No candidate push, merged PR, tag, or release has been made yet.
 
 ## Live HA state and source parity
 
-Production HA is running manifest version `0.16.0-beta.5`. After the explicitly authorized single Core restart, a strict-TLS tree comparison found all 25 versioned integration files byte-identical to the candidate. A separately installed curve-card asset brings the live integration directory to 26 files. The asset is not yet in the Beta 5 Git branch and must be added there before publishing, so all deployed code is represented in the release.
+Production HA is running manifest version `0.16.0-beta.5`. After the Core restart authorized for this deployment on 2026-12-05, strict-TLS SHA-256 comparison found all 26 non-cache integration files byte-identical to this candidate, including the packaged card asset. The card and all deployed integration files are represented in the candidate.
 
 The registered static path returns the curve card from HA:
 
 - URL path: `/local/broetje_heatpump/ha-broetje-heating-curve-card.js`
-- HTTP: `200`, content type `text/javascript`, 25,268 bytes
-- SHA-256: `ac28dc4608fa933c077b81f4d43ff457fe065e1df3c5a9c98e04fb150cab7477`
+- Registered resource: `/local/broetje_heatpump/ha-broetje-heating-curve-card.js?v=1.1.1`
+- HTTP: `200`, content type `text/javascript`, 25,270 bytes
+- SHA-256: `78c41e0e96dc853b6851d803381ee22672d264a41ac62ee74105f48e1ec55b52`
 
 The candidate source removes `zone3_heating_curve_gradient` from generated Sensor definitions. After the restart, the old sensor ID is absent from both active states and the entity registry; only `number.garten_broetje_hk1_heizkreis_3_heizkurve_steilheit` remains for register `1698`. Live Number values and read status:
 
@@ -26,11 +27,13 @@ The candidate source removes `zone3_heating_curve_gradient` from generated Senso
 | `number.garten_broetje_hk1_heizkreis_3_heizkurve_steilheit` | 0.9 | 1698 | `ok` |
 | `number.garten_broetje_hk1_heizkreis_3_heizkurve_fusspunkt` | 22.0 | 1699 | `ok` |
 
-No physical Modbus register writes were made. The sole authorized Core restart completed; no further restart is part of this deployment.
+The CU return temperature sensor reports `33.0 °C` with read status `ok`, displayed to one decimal place. HK2 controls 1160/1186/1187 are generated with the copied HK3 bounds, but live reads return the device's no-data sentinel (`unknown`); the corresponding HK2 sensors are unavailable. This confirms HA exposure, not active HK2 hardware support. BMS 21024/21028/21030 controls are absent from runtime states because the manual BMS feature is not enabled. Their creation and feature gate are covered by offline tests.
+
+Automation states did not change across restart (41 on, 16 off, 46 unavailable); Kangoo entities and charging flags were unchanged and off. Startup logged transient Modbus timeouts and exception 10 for an optional register; HK3 reads subsequently settled to status `ok`. No physical Modbus register writes were made. The authorized restart completed; no further restart is part of this deployment.
 
 ## Register 1698 and duplicate-entity change
 
-The candidate continues to expose register 1698 as one writable Number entity, with manufacturer scale and range `0.1`, `0–4`, step `0.1`. The Sensor definition for the same key is omitted. Regression coverage asserts that the Number remains and that the legacy sensor is not built; other HK3 read-only aliases remain available. Full tests: 29 passed and 3 subtests passed; targeted tests: 13 passed; Ruff, formatting and diff checks passed.
+The candidate continues to expose register 1698 as one writable Number entity, with manufacturer scale and range `0.1`, `0–4`, step `0.1`. The Sensor definition for the same key is omitted. Regression coverage asserts that the Number remains and that the legacy sensor is not built; other HK3 read-only aliases remain available. The full suite passes: 30 tests and 3 subtests; the focused optional IWR suite passes 13 tests. Ruff, formatting, JSON parsing, and diff checks passed.
 
 ## 1104 scale review
 
