@@ -221,6 +221,7 @@ IWR_STATIC_ENTITY_CLASSIFICATION: Final[dict[str, tuple[str | None, bool]]] = {
     "cascade_requested_power_heat_demand": ("diagnostic", True),
     "cascade_requested_power_percentage": ("diagnostic", True),
     "cascade_time_to_start_next_stage": ("diagnostic", True),
+    "cascade_producer_switch_interval": ("diagnostic", False),
     "cascade_primary_pump_relay_active": ("diagnostic", True),
     "cascade_secondary_pump_relay_active": ("diagnostic", True),
     "cascade_system_state": ("diagnostic", True),
@@ -2680,6 +2681,19 @@ _IWR_STATIC_REGISTER_MAP: Final = {
         "count": 1,
         "data_type": "uint16",
         "scale": 1,
+    },
+    # NP281, GTW-08 spec Tab. 46: producer switching interval, hours, R/W.
+    # The cascade feature filter prevents exposing this on non-cascade systems.
+    "cascade_producer_switch_interval": {
+        "address": 7012,
+        "type": REG_HOLDING,
+        "count": 1,
+        "data_type": "uint16",
+        "scale": 1,
+        "writable": True,
+        "min": 1,
+        "max": 9999,
+        "poll_profile": "slow",
     },
     "cascade_primary_pump_relay_active": {
         "address": 7157,
@@ -5971,12 +5985,18 @@ def _build_zone_registers(zones: list[int]) -> dict[str, Any]:
             "max": 2,
         }
         # CP01X - Zone fixed flow setpoint (UINT16, 0.01°C, Tab.37)
+        # Official BLW Eco manual: CIRCC CP011 range is 7..100°C.
         registers[f"{prefix}_fixed_flow_setpoint"] = {
             "address": ZONE_ADDRESSES["CP01X"][z],
             "type": REG_HOLDING,
             "count": 1,
             "data_type": "uint16",
             "scale": IWR_SCALE_TEMP,
+            **(
+                {"writable": True, "min": 7.0, "max": 100.0, "step": 0.01}
+                if zn in {2, 3}
+                else {}
+            ),
         }
         # CP20X - Zone room temp setpoint manual (UINT16, 0.1°C, Tab.43, R/W)
         registers[f"{prefix}_room_setpoint_manual"] = {
@@ -5991,6 +6011,7 @@ def _build_zone_registers(zones: list[int]) -> dict[str, Any]:
             "step": 0.5,
         }
         # CP23X - Heating curve gradient (UINT8, resolution 0.1, Tab.39)
+        # Official BLW Eco manual: CP231 range is 0..4 (0.1 increments).
         registers[f"{prefix}_heating_curve_gradient"] = {
             "address": ZONE_ADDRESSES["CP23X"][z],
             "type": REG_HOLDING,
@@ -5998,14 +6019,25 @@ def _build_zone_registers(zones: list[int]) -> dict[str, Any]:
             "data_type": "uint16",
             "scale": 0.1,
             **({"sentinel_values": [0x00FF]} if zn == 2 else {}),
+            **(
+                {"writable": True, "min": 0.0, "max": 4.0, "step": 0.1}
+                if zn in {2, 3}
+                else {}
+            ),
         }
         # CP21X - Heating curve footpoint (UINT16, 0.1°C, Tab.40)
+        # Official BLW Eco manual: CIRCC CP211 range is 15..90°C.
         registers[f"{prefix}_heating_curve_footpoint"] = {
             "address": ZONE_ADDRESSES["CP21X"][z],
             "type": REG_HOLDING,
             "count": 1,
             "data_type": "uint16",
             "scale": IWR_SCALE_ROOM_TEMP,
+            **(
+                {"writable": True, "min": 15.0, "max": 90.0, "step": 0.1}
+                if zn in {2, 3}
+                else {}
+            ),
         }
 
         # ===== New zone registers from German spec 7740782-01 =====
@@ -6986,6 +7018,12 @@ def _build_board_sensors() -> dict[str, Any]:
 # ===== Writable Entity Builders =====
 
 
+_HK2_HK3_NUMBER_DEFINITIONS: Final[set[str]] = {
+    "fixed_flow_setpoint",
+    "heating_curve_gradient",
+    "heating_curve_footpoint",
+}
+
 _ZONE_NUMBER_DEFINITIONS: Final[dict[str, dict[str, Any]]] = {
     "comfort_setpoint_1": {
         "translation_key": "zone_comfort_setpoint_1",
@@ -7071,11 +7109,32 @@ _ZONE_NUMBER_DEFINITIONS: Final[dict[str, dict[str, Any]]] = {
         "unit": "°C",
         "mode": "box",
     },
+    "fixed_flow_setpoint": {
+        "translation_key": "zone_fixed_flow_setpoint",
+        "device_class": "temperature",
+        "unit": "°C",
+        "mode": "box",
+        "step": 0.01,
+    },
+    "heating_curve_gradient": {
+        "translation_key": "zone_heating_curve_gradient",
+        "device_class": None,
+        "unit": None,
+        "mode": "box",
+        "step": 0.1,
+    },
+    "heating_curve_footpoint": {
+        "translation_key": "zone_heating_curve_footpoint",
+        "device_class": "temperature",
+        "unit": "°C",
+        "mode": "box",
+        "step": 0.1,
+    },
     "room_setpoint_manual": {
         "translation_key": "zone_room_setpoint_manual",
         "device_class": "temperature",
         "unit": "°C",
-        "mode": "slider",
+        "mode": "box",
     },
     "dhw_comfort_setpoint": {
         "translation_key": "zone_dhw_comfort_setpoint",
@@ -7212,6 +7271,8 @@ def _build_zone_numbers(zones: list[int]) -> dict[str, Any]:
     for zn in zones:
         prefix = f"zone{zn}"
         for suffix, definition in _ZONE_NUMBER_DEFINITIONS.items():
+            if suffix in _HK2_HK3_NUMBER_DEFINITIONS and zn not in {2, 3}:
+                continue
             numbers[f"{prefix}_{suffix}"] = {
                 "register": f"{prefix}_{suffix}",
                 "zone_number": zn,
@@ -7223,6 +7284,13 @@ def _build_zone_numbers(zones: list[int]) -> dict[str, Any]:
 
 # Static (non-zone) number entities for the IWR device.
 _IWR_STATIC_NUMBERS: Final[dict[str, Any]] = {
+    "cascade_producer_switch_interval": {
+        "register": "cascade_producer_switch_interval",
+        "translation_key": "cascade_producer_switch_interval",
+        "unit": "h",
+        "mode": "box",
+        "sub_device": SUBDEV_CASCADE,
+    },
     # BP014/BP019 and BP015/BP003/BP004/BP005/BP013 (BufferTank, R/W).
     "buffer_hysteresis_start": {
         "register": "buffer_hysteresis_start",
@@ -7944,6 +8012,135 @@ def get_iwr_device_config(
         }
     optional_registers, optional_sensors, optional_enum_maps = build_optional_iwr_maps()
 
+    # BMS fallback controls with manufacturer-specified bounds, plus three
+    # user-authorized controls with conservative manual bounds. The entire
+    # group is still gated behind the user's explicit BMS feature selection.
+    optional_bms_numbers = {
+        "manufacturer_bms_21022_fallback_minutes": {
+            "register": "manufacturer_bms_21022_raw",
+            "translation_key": "bms_fallback_minutes",
+            "unit": "min",
+            "mode": "box",
+            "min": 0,
+            "max": 255,
+            "step": 1,
+        },
+        "manufacturer_bms_21023_fallback_power": {
+            "register": "manufacturer_bms_21023_raw",
+            "translation_key": "bms_fallback_power",
+            "unit": "%",
+            "mode": "box",
+            "min": 0,
+            "max": 100,
+            "step": 1,
+        },
+        # These engineering limits were explicitly selected by the user for
+        # this integration. The manufacturer workbook does not specify these
+        # safe operating bounds.
+        "manufacturer_bms_21024_fallback_temperature": {
+            "register": "manufacturer_bms_21024_raw",
+            "translation_key": "bms_fallback_temperature",
+            "device_class": "temperature",
+            "unit": "°C",
+            "mode": "box",
+            "min": 0,
+            "max": 99,
+            "step": 0.01,
+        },
+        "manufacturer_bms_21030_max_boiler_power": {
+            "register": "manufacturer_bms_21030_gp017",
+            "translation_key": "bms_max_boiler_power",
+            "unit": "kW",
+            "mode": "box",
+            "min": 0,
+            "max": 99,
+            "step": 0.1,
+        },
+    }
+    optional_bms_select_specs = {
+        "manufacturer_bms_21020_fallback_mode": (
+            "manufacturer_bms_21020_raw",
+            "bms_fallback_mode",
+            0,
+            1,
+        ),
+        "manufacturer_bms_21021_fallback_strategy": (
+            "manufacturer_bms_21021_raw",
+            "bms_fallback_strategy",
+            0,
+            2,
+        ),
+        "manufacturer_bms_21025_fallback_demand_type": (
+            "manufacturer_bms_21025_raw",
+            "bms_fallback_demand_type",
+            0,
+            10,
+        ),
+        "manufacturer_bms_21026_ten_volt_input_mode": (
+            "manufacturer_bms_21026_ep014",
+            "bms_ten_volt_input_mode",
+            0,
+            2,
+        ),
+    }
+    optional_bms_selects: dict[str, dict[str, Any]] = {}
+    for entity_key, (
+        register_key,
+        translation_key,
+        minimum,
+        maximum,
+    ) in optional_bms_select_specs.items():
+        if register_key not in optional_registers:
+            continue
+        optional_registers[register_key].update(
+            {"writable": True, "min": minimum, "max": maximum}
+        )
+        optional_sensors.pop(register_key, None)
+        optional_bms_selects[entity_key] = {
+            "register": register_key,
+            "translation_key": translation_key,
+            "enum_map": f"iwr_optional_{register_key}",
+            "sub_device": SUBDEV_BMS,
+        }
+    # User-authorized explicit two-state control, consistent with the
+    # integration's other on/off selects.
+    bms_second_return_key = "manufacturer_bms_21028_ap110"
+    if bms_second_return_key in optional_registers:
+        optional_registers[bms_second_return_key].update(
+            {"writable": True, "min": 0, "max": 1}
+        )
+        optional_sensors.pop(bms_second_return_key, None)
+        optional_bms_selects["manufacturer_bms_21028_second_return_sensor"] = {
+            "register": bms_second_return_key,
+            "translation_key": "bms_second_return_sensor",
+            "enum_map": "iwr_on_off",
+            "sub_device": SUBDEV_BMS,
+        }
+    for entity_key, definition in optional_bms_numbers.items():
+        register_key = definition["register"]
+        if register_key not in optional_registers:
+            continue
+        optional_registers[register_key].update(
+            {
+                "writable": True,
+                "min": definition["min"],
+                "max": definition["max"],
+                "step": definition["step"],
+            }
+        )
+        optional_sensors.pop(register_key, None)
+
+    optional_bms_numbers = {
+        entity_key: {
+            key: value
+            for key, value in definition.items()
+            if key not in {"min", "max", "step"}
+        }
+        | {"sub_device": SUBDEV_BMS}
+        for entity_key, definition in optional_bms_numbers.items()
+        if definition["register"] in optional_registers
+    }
+
     # Merge static + dynamic registers
     register_map = {
         **_IWR_STATIC_REGISTER_MAP,
@@ -7961,15 +8158,30 @@ def get_iwr_device_config(
         **_IWR_STATIC_BINARY_SENSORS,
         **_build_zone_binary_sensors(zones),
     }
-    numbers = {**_IWR_STATIC_NUMBERS, **_build_zone_numbers(zones)}
-    selects = {**_IWR_STATIC_SELECTS, **_build_zone_selects(zones)}
+    numbers = {
+        **_IWR_STATIC_NUMBERS,
+        **_build_zone_numbers(zones),
+        **optional_bms_numbers,
+    }
+    selects = {
+        **_IWR_STATIC_SELECTS,
+        **_build_zone_selects(zones),
+        **optional_bms_selects,
+    }
     times = _IWR_STATIC_TIMES
     climates = _build_zone_climates(zones)
 
     # Remove sensor entries for registers that now have number/select entities
     for key in list(sensors):
         suffix = key.split("_", 1)[1] if "_" in key else key
-        if key in _WRITABLE_STATIC_SENSOR_KEYS or suffix in _WRITABLE_ZONE_SENSOR_KEYS:
+        # A heating-curve gradient must have one entity per zone (number),
+        # while fixed flow and footpoint retain their historical read-only
+        # aliases for compatibility.
+        if (
+            key in _WRITABLE_STATIC_SENSOR_KEYS
+            or suffix in _WRITABLE_ZONE_SENSOR_KEYS
+            or key in {"zone2_heating_curve_gradient", "zone3_heating_curve_gradient"}
+        ):
             del sensors[key]
 
     register_map = _filter_iwr_register_map(register_map, features, zone_details)

@@ -24,6 +24,7 @@ class BroetjeEntity(CoordinatorEntity[BroetjeModbusCoordinator]):
         entity_key: str,
         zone_number: int | None = None,
         sub_device: str | None = None,
+        writable_as_config: bool = True,
     ) -> None:
         """Initialize the entity."""
         super().__init__(coordinator)
@@ -41,7 +42,9 @@ class BroetjeEntity(CoordinatorEntity[BroetjeModbusCoordinator]):
         category, enabled = coordinator.entity_classification.get(
             entity_key, (None, True)
         )
-        if coordinator.register_map.get(entity_key, {}).get("writable"):
+        if writable_as_config and coordinator.register_map.get(entity_key, {}).get(
+            "writable"
+        ):
             category = "config"
             enabled = True
         if category == "diagnostic":

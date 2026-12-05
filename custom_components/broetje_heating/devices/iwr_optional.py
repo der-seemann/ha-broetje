@@ -1,7 +1,9 @@
-"""Source-backed optional GTW-08 subsystem sensor definitions.
+"""Source-backed optional GTW-08 subsystem definitions.
 
-Manufacturer R/W metadata is retained for audit, but this integration exposes
-these optional rows as read-only sensors. TWH/BMS remain manual opt-ins.
+Optional rows default to read-only sensors. The IWR config builder promotes
+source-bounded BMS controls and explicitly user-bounded BMS controls to
+number/select entities after the user enables the optional BMS feature.
+TWH/BMS remain manual opt-ins.
 """
 
 from __future__ import annotations
@@ -1784,7 +1786,7 @@ OPTIONAL_IWR_SENSOR_SPECS: Final[tuple[dict[str, Any], ...]] = (
         "address": 21024,
         "data_type": "int16",
         "count": 1,
-        "scale": 1.0,
+        "scale": 0.01,
         "unit": "°C",
         "device_class": "temperature",
         "en_name": "BMS fallback temperature setpoint",

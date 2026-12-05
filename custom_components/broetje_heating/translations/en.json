@@ -3294,6 +3294,21 @@
       },
       "zone_room_setpoint_manual": {
         "name": "Zone {zone} room setpoint"
+      },
+      "cascade_producer_switch_interval": {
+        "name": "Cascade producer switching interval"
+      },
+      "bms_fallback_minutes": {
+        "name": "BMS fallback heat demand duration"
+      },
+      "bms_fallback_power": {
+        "name": "BMS fallback power setpoint"
+      },
+      "bms_fallback_temperature": {
+        "name": "BMS fallback temperature setpoint"
+      },
+      "bms_max_boiler_power": {
+        "name": "Maximum boiler power"
       }
     },
     "time": {
@@ -3477,6 +3492,21 @@
           "manual": "Manual",
           "off": "Off"
         }
+      },
+      "bms_fallback_mode": {
+        "name": "BMS heat demand after communication error"
+      },
+      "bms_fallback_strategy": {
+        "name": "BMS fallback strategy"
+      },
+      "bms_fallback_demand_type": {
+        "name": "BMS fallback heat demand type"
+      },
+      "bms_ten_volt_input_mode": {
+        "name": "0–10 V input: temperature or power control"
+      },
+      "bms_second_return_sensor": {
+        "name": "Activate second return sensor"
       }
     }
   }

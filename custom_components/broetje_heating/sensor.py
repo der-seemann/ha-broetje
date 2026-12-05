@@ -108,6 +108,7 @@ class BroetjeSensor(BroetjeEntity, SensorEntity):
             entity_key,
             zone_number=sensor_config.get("zone_number"),
             sub_device=sensor_config.get("sub_device"),
+            writable_as_config=False,
         )
 
         self._register_key = sensor_config["register"]
@@ -230,7 +231,6 @@ class BroetjeSensor(BroetjeEntity, SensorEntity):
             )
             return f"{category_name}-{variant:02d}"
 
-        # Round temperature values to 1 decimal
         if self._attr_device_class == SensorDeviceClass.TEMPERATURE:
             return round(value, 1)
 

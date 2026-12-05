@@ -2970,6 +2970,21 @@
       },
       "zone_room_setpoint_manual": {
         "name": "Zone {zone} room setpoint"
+      },
+      "zone_fixed_flow_setpoint": {
+        "name": "Zone {zone} fixed flow setpoint"
+      },
+      "zone_heating_curve_gradient": {
+        "name": "Zone {zone} heating curve gradient"
+      },
+      "zone_heating_curve_footpoint": {
+        "name": "Zone {zone} heating curve footpoint"
+      },
+      "bms_fallback_temperature": {
+        "name": "BMS fallback temperature setpoint"
+      },
+      "bms_max_boiler_power": {
+        "name": "Maximum boiler power"
       }
     },
     "time": {
@@ -3152,6 +3167,13 @@
           "scheduling": "Scheduling",
           "manual": "Manual",
           "off": "Off"
+        }
+      },
+      "bms_second_return_sensor": {
+        "name": "Activate second return sensor",
+        "state": {
+          "off": "Off",
+          "on": "On"
         }
       }
     }
