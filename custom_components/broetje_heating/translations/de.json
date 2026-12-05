@@ -3312,6 +3312,12 @@
       },
       "bms_fallback_power": {
         "name": "Leistungssollwert BMS-Rückfallbetrieb"
+      },
+      "bms_fallback_temperature": {
+        "name": "Temperatursollwert BMS-Rückfallbetrieb"
+      },
+      "bms_max_boiler_power": {
+        "name": "Maximale Kesselleistung"
       }
     },
     "time": {
@@ -3507,6 +3513,9 @@
       },
       "bms_ten_volt_input_mode": {
         "name": "0–10-V-Eingang: Temperatur- oder Leistungsregelung"
+      },
+      "bms_second_return_sensor": {
+        "name": "Zweiten Rücklauffühler aktivieren"
       }
     }
   }

@@ -5994,7 +5994,7 @@ def _build_zone_registers(zones: list[int]) -> dict[str, Any]:
             "scale": IWR_SCALE_TEMP,
             **(
                 {"writable": True, "min": 7.0, "max": 100.0, "step": 0.01}
-                if zn == 3
+                if zn in {2, 3}
                 else {}
             ),
         }
@@ -6021,7 +6021,7 @@ def _build_zone_registers(zones: list[int]) -> dict[str, Any]:
             **({"sentinel_values": [0x00FF]} if zn == 2 else {}),
             **(
                 {"writable": True, "min": 0.0, "max": 4.0, "step": 0.1}
-                if zn == 3
+                if zn in {2, 3}
                 else {}
             ),
         }
@@ -6035,7 +6035,7 @@ def _build_zone_registers(zones: list[int]) -> dict[str, Any]:
             "scale": IWR_SCALE_ROOM_TEMP,
             **(
                 {"writable": True, "min": 15.0, "max": 90.0, "step": 0.1}
-                if zn == 3
+                if zn in {2, 3}
                 else {}
             ),
         }
@@ -7018,7 +7018,7 @@ def _build_board_sensors() -> dict[str, Any]:
 # ===== Writable Entity Builders =====
 
 
-_ZONE3_ONLY_NUMBER_DEFINITIONS: Final[set[str]] = {
+_HK2_HK3_NUMBER_DEFINITIONS: Final[set[str]] = {
     "fixed_flow_setpoint",
     "heating_curve_gradient",
     "heating_curve_footpoint",
@@ -7271,7 +7271,7 @@ def _build_zone_numbers(zones: list[int]) -> dict[str, Any]:
     for zn in zones:
         prefix = f"zone{zn}"
         for suffix, definition in _ZONE_NUMBER_DEFINITIONS.items():
-            if suffix in _ZONE3_ONLY_NUMBER_DEFINITIONS and zn != 3:
+            if suffix in _HK2_HK3_NUMBER_DEFINITIONS and zn not in {2, 3}:
                 continue
             numbers[f"{prefix}_{suffix}"] = {
                 "register": f"{prefix}_{suffix}",
@@ -8012,9 +8012,9 @@ def get_iwr_device_config(
         }
     optional_registers, optional_sensors, optional_enum_maps = build_optional_iwr_maps()
 
-    # BMS fallback and control parameters whose register type and bounds are
-    # explicitly specified by the GTW-08 manual. The entire group is still
-    # gated behind the user's explicit BMS feature selection.
+    # BMS fallback controls with manufacturer-specified bounds, plus three
+    # user-authorized controls with conservative manual bounds. The entire
+    # group is still gated behind the user's explicit BMS feature selection.
     optional_bms_numbers = {
         "manufacturer_bms_21022_fallback_minutes": {
             "register": "manufacturer_bms_21022_raw",
@@ -8033,6 +8033,28 @@ def get_iwr_device_config(
             "min": 0,
             "max": 100,
             "step": 1,
+        },
+        # These engineering limits were explicitly selected by the user for
+        # this integration. The manufacturer workbook does not specify these
+        # safe operating bounds.
+        "manufacturer_bms_21024_fallback_temperature": {
+            "register": "manufacturer_bms_21024_raw",
+            "translation_key": "bms_fallback_temperature",
+            "device_class": "temperature",
+            "unit": "°C",
+            "mode": "box",
+            "min": 0,
+            "max": 99,
+            "step": 0.01,
+        },
+        "manufacturer_bms_21030_max_boiler_power": {
+            "register": "manufacturer_bms_21030_gp017",
+            "translation_key": "bms_max_boiler_power",
+            "unit": "kW",
+            "mode": "box",
+            "min": 0,
+            "max": 99,
+            "step": 0.1,
         },
     }
     optional_bms_select_specs = {
@@ -8078,6 +8100,20 @@ def get_iwr_device_config(
             "register": register_key,
             "translation_key": translation_key,
             "enum_map": f"iwr_optional_{register_key}",
+            "sub_device": SUBDEV_BMS,
+        }
+    # User-authorized explicit two-state control, consistent with the
+    # integration's other on/off selects.
+    bms_second_return_key = "manufacturer_bms_21028_ap110"
+    if bms_second_return_key in optional_registers:
+        optional_registers[bms_second_return_key].update(
+            {"writable": True, "min": 0, "max": 1}
+        )
+        optional_sensors.pop(bms_second_return_key, None)
+        optional_bms_selects["manufacturer_bms_21028_second_return_sensor"] = {
+            "register": bms_second_return_key,
+            "translation_key": "bms_second_return_sensor",
+            "enum_map": "iwr_on_off",
             "sub_device": SUBDEV_BMS,
         }
     for entity_key, definition in optional_bms_numbers.items():
@@ -8138,13 +8174,13 @@ def get_iwr_device_config(
     # Remove sensor entries for registers that now have number/select entities
     for key in list(sensors):
         suffix = key.split("_", 1)[1] if "_" in key else key
-        # The HK3 curve gradient has a dedicated Number entity. Keep the
-        # legacy aliases for the other writable zone controls, but do not
-        # expose a second entity for register 1698.
+        # A heating-curve gradient must have one entity per zone (number),
+        # while fixed flow and footpoint retain their historical read-only
+        # aliases for compatibility.
         if (
             key in _WRITABLE_STATIC_SENSOR_KEYS
             or suffix in _WRITABLE_ZONE_SENSOR_KEYS
-            or key == "zone3_heating_curve_gradient"
+            or key in {"zone2_heating_curve_gradient", "zone3_heating_curve_gradient"}
         ):
             del sensors[key]
 

@@ -2979,6 +2979,12 @@
       },
       "zone_heating_curve_footpoint": {
         "name": "Zone {zone} heating curve footpoint"
+      },
+      "bms_fallback_temperature": {
+        "name": "BMS fallback temperature setpoint"
+      },
+      "bms_max_boiler_power": {
+        "name": "Maximum boiler power"
       }
     },
     "time": {
@@ -3161,6 +3167,13 @@
           "scheduling": "Scheduling",
           "manual": "Manual",
           "off": "Off"
+        }
+      },
+      "bms_second_return_sensor": {
+        "name": "Activate second return sensor",
+        "state": {
+          "off": "Off",
+          "on": "On"
         }
       }
     }

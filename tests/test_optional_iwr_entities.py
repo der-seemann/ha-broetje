@@ -11,6 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "custom_components.broetje_heating"
+COORDINATOR_SOURCE = ROOT / "custom_components/broetje_heating/coordinator.py"
 
 
 def _load_optional_module():
@@ -29,6 +30,28 @@ def _load_optional_module():
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
+
+
+def _register_encoder():
+    tree = ast.parse(COORDINATOR_SOURCE.read_text(encoding="utf-8"))
+    coordinator = next(
+        node
+        for node in tree.body
+        if isinstance(node, ast.ClassDef) and node.name == "BroetjeModbusCoordinator"
+    )
+    encoder = next(
+        node
+        for node in coordinator.body
+        if isinstance(node, ast.FunctionDef) and node.name == "_encode_register_value"
+    )
+    encoder.decorator_list = []
+    namespace = {}
+    module = ast.Module(body=[encoder], type_ignores=[])
+    exec(  # noqa: S102
+        compile(ast.fix_missing_locations(module), str(COORDINATOR_SOURCE), "exec"),
+        namespace,
+    )
+    return namespace["_encode_register_value"]
 
 
 def test_optional_specs_build_source_backed_read_only_sensor_maps() -> None:
@@ -75,14 +98,12 @@ def test_optional_register_csv_rows_match_generated_maps() -> None:
             "manufacturer_bms_21023_raw",
             "manufacturer_bms_21025_raw",
             "manufacturer_bms_21026_ep014",
-        }:
-            assert row["rw_implemented"].startswith("RW "), address
-        elif spec["key"] in {
+        } or spec["key"] in {
             "manufacturer_bms_21024_raw",
             "manufacturer_bms_21028_ap110",
             "manufacturer_bms_21030_gp017",
         }:
-            assert row["rw_implemented"].startswith("RO retained"), address
+            assert row["rw_implemented"].startswith("RW "), address
         else:
             assert row["rw_implemented"] == "R", address
 
@@ -438,15 +459,80 @@ def test_source_bounded_bms_parameters_become_feature_gated_controls() -> None:
         )
     assert len(config["selects"]) >= len(enum_bounds)
 
+    # User-selected BMS bounds do not claim manufacturer validation; verify
+    # the configured engineering units, raw scales, and 16-bit representation.
+    temperature = config["register_map"]["manufacturer_bms_21024_raw"]
+    assert temperature["data_type"] == "int16"
+    assert temperature["count"] == 1
+    assert temperature["scale"] == 0.01
+    assert (temperature["min"], temperature["max"], temperature["step"]) == (
+        0,
+        99,
+        0.01,
+    )
+    assert round(99 / temperature["scale"]) == 9900
+    assert 0 <= round(99 / temperature["scale"]) <= 32767
+    encode = _register_encoder()
+    assert encode(round(99 / temperature["scale"]), "int16") == [9900]
+    assert (
+        config["numbers"]["manufacturer_bms_21024_fallback_temperature"]["register"]
+        == "manufacturer_bms_21024_raw"
+    )
+
+    second_return = config["register_map"]["manufacturer_bms_21028_ap110"]
+    assert second_return["data_type"] == "enum8"
+    assert second_return["count"] == 1
+    assert second_return["writable"] is True
+    assert (second_return["min"], second_return["max"]) == (0, 1)
+    second_return_select = config["selects"][
+        "manufacturer_bms_21028_second_return_sensor"
+    ]
+    assert second_return_select["enum_map"] == "iwr_on_off"
+    assert config["enum_maps"]["iwr_on_off"] == {0: "off", 1: "on"}
+    assert encode(0, "enum8") == [0]
+    assert encode(1, "enum8") == [1]
+    assert not any(
+        sensor.get("register") == "manufacturer_bms_21028_ap110"
+        for sensor in config["sensors"].values()
+    )
+
+    max_boiler_power = config["register_map"]["manufacturer_bms_21030_gp017"]
+    assert max_boiler_power["data_type"] == "uint16"
+    assert max_boiler_power["count"] == 1
+    assert max_boiler_power["scale"] == 0.1
+    assert (
+        max_boiler_power["min"],
+        max_boiler_power["max"],
+        max_boiler_power["step"],
+    ) == (0, 99, 0.1)
+    assert round(99 / max_boiler_power["scale"]) == 990
+    assert 0 <= round(99 / max_boiler_power["scale"]) <= 65535
+    assert encode(round(99 / max_boiler_power["scale"]), "uint16") == [990]
+    assert (
+        config["numbers"]["manufacturer_bms_21030_max_boiler_power"]["register"]
+        == "manufacturer_bms_21030_gp017"
+    )
+
     # Entries with no bounded engineering range remain sensors, and the
     # optional BMS group stays hidden until the user selects it.
-    assert "manufacturer_bms_21024_raw" in config["sensors"]
-    assert "manufacturer_bms_21028_ap110" in config["sensors"]
-    assert "manufacturer_bms_21030_gp017" in config["sensors"]
+    assert "manufacturer_bms_21024_raw" not in config["sensors"]
+    assert "manufacturer_bms_21028_ap110" not in config["sensors"]
+    assert "manufacturer_bms_21030_gp017" not in config["sensors"]
     disabled = module.get_iwr_device_config(features={module.FEATURE_BMS: False})
     assert "manufacturer_bms_21022_raw" not in disabled["register_map"]
     assert not any(key.startswith("manufacturer_bms_") for key in disabled["numbers"])
     assert not any(key.startswith("manufacturer_bms_") for key in disabled["selects"])
+
+    no_hk2 = module.get_iwr_device_config(zones=[3])
+    assert not any(key.startswith("zone2_") for key in no_hk2["numbers"])
+    assert not any(
+        no_hk2["register_map"].get(f"zone2_{suffix}", {}).get("writable")
+        for suffix in (
+            "fixed_flow_setpoint",
+            "heating_curve_gradient",
+            "heating_curve_footpoint",
+        )
+    )
 
     for locale in ("en", "de"):
         translations = json.loads(
@@ -454,14 +540,18 @@ def test_source_bounded_bms_parameters_become_feature_gated_controls() -> None:
                 ROOT / f"custom_components/broetje_heating/translations/{locale}.json"
             ).read_text()
         )["entity"]
-        assert {"bms_fallback_minutes", "bms_fallback_power"} <= translations[
-            "number"
-        ].keys()
+        assert {
+            "bms_fallback_minutes",
+            "bms_fallback_power",
+            "bms_fallback_temperature",
+            "bms_max_boiler_power",
+        } <= translations["number"].keys()
         assert {
             "bms_fallback_mode",
             "bms_fallback_strategy",
             "bms_fallback_demand_type",
             "bms_ten_volt_input_mode",
+            "bms_second_return_sensor",
         } <= translations["select"].keys()
 
 
@@ -486,11 +576,22 @@ def test_hk3_writable_registers_expose_expected_sensor_aliases() -> None:
         assert sensor_key in config["numbers"]
         assert config["numbers"][sensor_key]["register"] == register_key
 
-        # HK2 remains a read-only sensor; the same register template can serve
-        # both legacy sensors and the newly writable HK3 number entities.
+        # HK2 has matching writable numbers with copied manufacturer-backed
+        # bounds, regardless of whether local HA had disabled its sensors.
         hk2_key = f"zone2_{suffix}"
-        assert hk2_key in config["sensors"]
-        assert hk2_key not in config["numbers"]
+        assert hk2_key in config["numbers"]
+        hk2_register = config["register_map"][hk2_key]
+        hk3_register = config["register_map"][register_key]
+        assert hk2_register["writable"] is True
+        assert (hk2_register["min"], hk2_register["max"], hk2_register["step"]) == (
+            hk3_register["min"],
+            hk3_register["max"],
+            hk3_register["step"],
+        )
+        if suffix == "heating_curve_gradient":
+            assert hk2_key not in config["sensors"]
+        else:
+            assert hk2_key in config["sensors"]
 
     base = (ROOT / "custom_components/broetje_heating/entity.py").read_text()
     sensor = (ROOT / "custom_components/broetje_heating/sensor.py").read_text()

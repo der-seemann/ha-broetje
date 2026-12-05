@@ -3303,6 +3303,12 @@
       },
       "bms_fallback_power": {
         "name": "BMS fallback power setpoint"
+      },
+      "bms_fallback_temperature": {
+        "name": "BMS fallback temperature setpoint"
+      },
+      "bms_max_boiler_power": {
+        "name": "Maximum boiler power"
       }
     },
     "time": {
@@ -3498,6 +3504,9 @@
       },
       "bms_ten_volt_input_mode": {
         "name": "0–10 V input: temperature or power control"
+      },
+      "bms_second_return_sensor": {
+        "name": "Activate second return sensor"
       }
     }
   }
