@@ -21,6 +21,7 @@ from .const import (
     CONF_IWR_FEATURES,
     CONF_IWR_FEATURES_SOURCE,
     CONF_IWR_ZONE_DETAILS,
+    CONF_REGISTER_SCAN_INITIAL,
     CONF_SCAN_INTERVAL,
     CONF_SCAN_INTERVAL_FAST,
     CONF_SCAN_INTERVAL_NORMAL,
@@ -329,7 +330,31 @@ async def async_setup_entry(hass: HomeAssistant, entry: BroetjeConfigEntry) -> b
     # Clean up sub-devices that are no longer detected on this installation
     _cleanup_orphan_sub_devices(hass, entry, coordinator)
 
+    initial_scan = entry.data.get(CONF_REGISTER_SCAN_INITIAL)
+    if isinstance(initial_scan, dict):
+        # Consume this one-shot marker before scheduling so a Core reload cannot
+        # silently replay a potentially long full-range scan.
+        new_data = dict(entry.data)
+        new_data.pop(CONF_REGISTER_SCAN_INITIAL, None)
+        hass.config_entries.async_update_entry(entry, data=new_data)
+
     entry.async_on_unload(entry.add_update_listener(_async_update_options))
+
+    if isinstance(initial_scan, dict):
+        try:
+            started = coordinator.async_start_register_scan(
+                initial_scan["start_address"],
+                initial_scan["end_address"],
+                initial_scan["register_types"],
+                initial_scan["request_budget"],
+            )
+        except (KeyError, TypeError, ValueError):
+            _LOGGER.exception("Invalid one-time initial register scan request")
+        else:
+            if not started:
+                _LOGGER.warning(
+                    "Initial GTW-08 register scan was not started; use Options to start it later"
+                )
 
     return True
 

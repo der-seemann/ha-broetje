@@ -38,6 +38,7 @@ from .const import (
     CONF_IWR_FEATURES,
     CONF_IWR_FEATURES_SOURCE,
     CONF_IWR_ZONE_DETAILS,
+    CONF_REGISTER_SCAN_INITIAL,
     CONF_SCAN_INTERVAL,
     CONF_SCAN_INTERVAL_FAST,
     CONF_SCAN_INTERVAL_NORMAL,
@@ -72,6 +73,7 @@ from .iwr_setup import (
     SerializedModbusDiscoveryReader,
     detect_iwr_setup,
 )
+from .register_scan import validate_scan_request
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -345,6 +347,7 @@ class BroetjeOptionsFlow(OptionsFlow):
                     "zone_config",
                     "external_room_sensors",
                     "arbeitszahl",
+                    "register_scan",
                 ],
             )
         return await self.async_step_general(user_input)
@@ -553,6 +556,115 @@ class BroetjeOptionsFlow(OptionsFlow):
 
         return self.async_show_form(
             step_id="arbeitszahl", data_schema=self._arbeitszahl_schema()
+        )
+
+    async def async_step_register_scan(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show actions for the optional explicit read-only register scan."""
+        return self.async_show_menu(
+            step_id="register_scan",
+            menu_options=[
+                "register_scan_start",
+                "register_scan_status",
+                "register_scan_cancel",
+            ],
+        )
+
+    async def async_step_register_scan_start(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Start a bounded FC03/FC04 raw-register scan."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                start, end, register_types, request_budget = validate_scan_request(
+                    user_input["start_address"],
+                    user_input["end_address"],
+                    user_input["register_types"],
+                    user_input["request_budget"],
+                )
+                started = self.config_entry.runtime_data.async_start_register_scan(
+                    start, end, register_types, request_budget
+                )
+            except (KeyError, ValueError):
+                errors["base"] = "invalid_scan_range"
+            else:
+                if not started:
+                    errors["base"] = "scan_already_running_or_unavailable"
+                else:
+                    return await self.async_step_register_scan_status()
+
+        return self.async_show_form(
+            step_id="register_scan_start",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("start_address", default=0): vol.All(
+                        int, vol.Range(min=0, max=65535)
+                    ),
+                    vol.Required("end_address", default=65535): vol.All(
+                        int, vol.Range(min=0, max=65535)
+                    ),
+                    vol.Required("request_budget", default=300000): vol.All(
+                        int, vol.Range(min=1000, max=300000)
+                    ),
+                    vol.Required(
+                        "register_types", default=["holding", "input"]
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=[
+                                SelectOptionDict(value="holding", label="FC03 holding"),
+                                SelectOptionDict(value="input", label="FC04 input"),
+                            ],
+                            multiple=True,
+                            mode=SelectSelectorMode.LIST,
+                        )
+                    ),
+                }
+            ),
+            errors=errors,
+        )
+
+    async def async_step_register_scan_status(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Display status; submitting the empty form refreshes the snapshot."""
+        status = self.config_entry.runtime_data.register_scan_status()
+        return self.async_show_form(
+            step_id="register_scan_status",
+            data_schema=vol.Schema({}),
+            description_placeholders={
+                "status": str(status.get("state", "idle")),
+                "progress": (
+                    f"{status.get('processed_registers', 0)} / "
+                    f"{status.get('total_registers', 0)}"
+                ),
+                "current": (
+                    f"{status.get('current_register_type') or '—'} "
+                    f"{status.get('current_address', '—')}"
+                ),
+                "result_file": status.get("result_file", "—"),
+                "last_error": status.get("last_error") or "—",
+                "requests": (
+                    f"{status.get('request_count', 0)} / "
+                    f"{status.get('request_budget', 0)}"
+                ),
+            },
+        )
+
+    async def async_step_register_scan_cancel(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask before cancelling, then return to the refreshed status view."""
+        if user_input is not None:
+            if user_input.get("confirm_cancel", False):
+                await self.config_entry.runtime_data.async_cancel_register_scan()
+            return await self.async_step_register_scan_status()
+        return self.async_show_form(
+            step_id="register_scan_cancel",
+            data_schema=vol.Schema(
+                {vol.Required("confirm_cancel", default=False): bool}
+            ),
         )
 
     def _arbeitszahl_schema(self) -> vol.Schema:
@@ -780,17 +892,74 @@ class BroetjeHeatpumpConfigFlow(ConfigFlow, domain=DOMAIN):
 
         if not heating_zones:
             self._connection_data[CONF_EXTERNAL_ROOM_SENSORS] = {}
-            return await self._async_create_entry(self._connection_data)
+            return await self.async_step_iwr_register_scan()
 
         if user_input is not None:
             self._connection_data[CONF_EXTERNAL_ROOM_SENSORS] = (
                 _parse_external_room_sensor_selection(heating_zones, user_input)
             )
-            return await self._async_create_entry(self._connection_data)
+            return await self.async_step_iwr_register_scan()
 
         return self.async_show_form(
             step_id="iwr_external_room_sensors",
             data_schema=_build_external_room_sensor_schema(heating_zones, configured),
+        )
+
+    async def async_step_iwr_register_scan(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Optionally queue a raw GTW-08 scan after the integration loads."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if user_input.get("start_initial_register_scan", False):
+                try:
+                    start, end, register_types, request_budget = validate_scan_request(
+                        user_input["start_address"],
+                        user_input["end_address"],
+                        user_input["register_types"],
+                        user_input["request_budget"],
+                    )
+                except (KeyError, ValueError):
+                    errors["base"] = "invalid_scan_range"
+                else:
+                    self._connection_data[CONF_REGISTER_SCAN_INITIAL] = {
+                        "start_address": start,
+                        "end_address": end,
+                        "register_types": list(register_types),
+                        "request_budget": request_budget,
+                    }
+            if not errors:
+                return await self._async_create_entry(self._connection_data)
+
+        return self.async_show_form(
+            step_id="iwr_register_scan",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("start_initial_register_scan", default=False): bool,
+                    vol.Required("start_address", default=0): vol.All(
+                        int, vol.Range(min=0, max=65535)
+                    ),
+                    vol.Required("end_address", default=65535): vol.All(
+                        int, vol.Range(min=0, max=65535)
+                    ),
+                    vol.Required("request_budget", default=300000): vol.All(
+                        int, vol.Range(min=1000, max=300000)
+                    ),
+                    vol.Required(
+                        "register_types", default=["holding", "input"]
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=[
+                                SelectOptionDict(value="holding", label="FC03 holding"),
+                                SelectOptionDict(value="input", label="FC04 input"),
+                            ],
+                            multiple=True,
+                            mode=SelectSelectorMode.LIST,
+                        )
+                    ),
+                }
+            ),
+            errors=errors,
         )
 
     async def _async_create_entry(

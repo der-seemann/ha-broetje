@@ -172,12 +172,24 @@
           "zone_12_external_room_sensor_write_interval": "Zone 12 write interval (seconds)",
           "zone_12_external_room_sensor_timeout": "Zone 12 sensor timeout (seconds)"
         }
+      },
+      "iwr_register_scan": {
+        "title": "Optional initial GTW-08 register scan",
+        "description": "A raw read-only scan of FC03 and/or FC04. Full scans can take several hours if many addresses are unsupported. The request budget can be set from 1,000 to 300,000; the hard runtime limit is 24 hours.",
+        "data": {
+          "start_initial_register_scan": "Start the scan after setup",
+          "start_address": "First address (0–65535)",
+          "end_address": "Last address (0–65535)",
+          "register_types": "Register types (FC03 holding / FC04 input)",
+          "request_budget": "Maximum Modbus requests for this scan (1,000–300,000)"
+        }
       }
     },
     "error": {
       "cannot_connect": "Failed to connect to the Modbus device. Please check the host, port, and unit ID.",
       "no_matching_temperature_sensors": "No temperature sensors match the selected room/text filter.",
-      "unknown": "An unexpected error occurred."
+      "unknown": "An unexpected error occurred.",
+      "invalid_scan_range": "Choose an address range from 0 to 65535 and at least one register type."
     },
     "abort": {
       "already_configured": "This device is already configured."
@@ -192,7 +204,8 @@
           "general": "General settings",
           "zone_config": "Zone configuration",
           "external_room_sensors": "External room sensors",
-          "arbeitszahl": "Working ratio"
+          "arbeitszahl": "Working ratio",
+          "register_scan": "Raw register scan"
         }
       },
       "general": {
@@ -358,10 +371,42 @@
           "arbeitszahl_electrical_baseline_kwh": "Electrical counter 439 at baseline (kWh)",
           "arbeitszahl_thermal_baseline_kwh": "Thermal counter 443 at baseline (kWh)"
         }
+      },
+      "register_scan": {
+        "title": "Raw Register Scan",
+        "description": "Choose a scan action.",
+        "menu_options": {
+          "register_scan_start": "Start scan",
+          "register_scan_status": "Scan status",
+          "register_scan_cancel": "Cancel scan"
+        }
+      },
+      "register_scan_start": {
+        "title": "Start raw register scan",
+        "description": "Read-only scan using the existing serialized Modbus connection. Address blocks are at most 125 registers; illegal-address replies are bisected. Transport failures stop the run as incomplete. Choose a request budget from 1,000 to 300,000; the hard runtime limit is 24 hours.",
+        "data": {
+          "start_address": "First address (0–65535)",
+          "end_address": "Last address (0–65535)",
+          "register_types": "Register types (FC03 holding / FC04 input)",
+          "request_budget": "Maximum Modbus requests for this scan (1,000–300,000)"
+        }
+      },
+      "register_scan_status": {
+        "title": "Raw register scan status",
+        "description": "Status: {status}. Progress: {progress}. Requests: {requests}. Current: {current}. Results file: {result_file}. Last error: {last_error}. Submit this empty form to refresh the snapshot."
+      },
+      "register_scan_cancel": {
+        "title": "Cancel raw register scan",
+        "description": "Confirm to stop the active scan. Results already written remain in the CSV file.",
+        "data": {
+          "confirm_cancel": "Confirm cancellation"
+        }
       }
     },
     "error": {
-      "baseline_pair_required": "Both baseline values must be set together."
+      "baseline_pair_required": "Both baseline values must be set together.",
+      "invalid_scan_range": "Choose an address range from 0 to 65535 and at least one register type.",
+      "scan_already_running_or_unavailable": "A scan is already running or scanning is unavailable for this device."
     }
   },
   "entity": {

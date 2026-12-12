@@ -194,12 +194,24 @@
           "zone_12_external_room_sensor_write_interval": "Schreibintervall Zone 12 (Sekunden)",
           "zone_12_external_room_sensor_timeout": "Sensor-Timeout Zone 12 (Sekunden)"
         }
+      },
+      "iwr_register_scan": {
+        "title": "Optionaler initialer GTW-08-RegistersScan",
+        "description": "Schreibgeschützter Rohdaten-Scan für FC03 und/oder FC04. Vollscans können bei vielen nicht unterstützten Adressen mehrere Stunden dauern. Das Anfragebudget kann zwischen 1.000 und 300.000 liegen; die harte Laufzeitgrenze beträgt 24 Stunden.",
+        "data": {
+          "start_initial_register_scan": "Scan nach dem Einrichten starten",
+          "start_address": "Erste Adresse (0–65535)",
+          "end_address": "Letzte Adresse (0–65535)",
+          "register_types": "Registertypen (FC03 Holding / FC04 Input)",
+          "request_budget": "Maximale Modbus-Anfragen für diesen Scan (1.000–300.000)"
+        }
       }
     },
     "error": {
       "cannot_connect": "Verbindung zum Modbus-Gerät fehlgeschlagen. Bitte überprüfen Sie Host, Port und Geräte-ID.",
       "no_matching_temperature_sensors": "Kein Temperatursensor passt zum gewählten Raum- oder Textfilter.",
-      "unknown": "Ein unerwarteter Fehler ist aufgetreten."
+      "unknown": "Ein unerwarteter Fehler ist aufgetreten.",
+      "invalid_scan_range": "Wählen Sie einen Adressbereich von 0 bis 65535 und mindestens einen Registertyp."
     },
     "abort": {
       "already_configured": "Dieses Gerät ist bereits konfiguriert."
@@ -214,7 +226,8 @@
           "general": "Poll-Profile",
           "zone_config": "Zonen und Funktionsgruppen",
           "external_room_sensors": "Externe Raumfühler",
-          "arbeitszahl": "Arbeitszahl seit Nullpunkt"
+          "arbeitszahl": "Arbeitszahl seit Nullpunkt",
+          "register_scan": "Rohregister-Scan"
         }
       },
       "general": {
@@ -402,10 +415,42 @@
           "arbeitszahl_electrical_baseline_kwh": "Stromzähler 439 am Nullpunkt (kWh)",
           "arbeitszahl_thermal_baseline_kwh": "Wärmezähler 443 am Nullpunkt (kWh)"
         }
+      },
+      "register_scan": {
+        "title": "Rohregister-Scan",
+        "description": "Wählen Sie eine Scanaktion.",
+        "menu_options": {
+          "register_scan_start": "Scan starten",
+          "register_scan_status": "Scanstatus",
+          "register_scan_cancel": "Scan abbrechen"
+        }
+      },
+      "register_scan_start": {
+        "title": "Rohregister-Scan starten",
+        "description": "Schreibgeschützter Scan über die gemeinsam serialisierte Modbus-Verbindung. Blöcke umfassen höchstens 125 Register; Antworten mit ungültiger Adresse werden halbiert. Bei Transportfehlern endet der Scan unvollständig. Anfragebudget: 1.000 bis 300.000; harte Laufzeitgrenze: 24 Stunden.",
+        "data": {
+          "start_address": "Erste Adresse (0–65535)",
+          "end_address": "Letzte Adresse (0–65535)",
+          "register_types": "Registertypen (FC03 Holding / FC04 Input)",
+          "request_budget": "Maximale Modbus-Anfragen für diesen Scan (1.000–300.000)"
+        }
+      },
+      "register_scan_status": {
+        "title": "Status des Rohregister-Scans",
+        "description": "Status: {status}. Fortschritt: {progress}. Anfragen: {requests}. Aktuelle Stelle: {current}. Ergebnisdatei: {result_file}. Letzter Fehler: {last_error}. Absenden aktualisiert diese Momentaufnahme."
+      },
+      "register_scan_cancel": {
+        "title": "Rohregister-Scan abbrechen",
+        "description": "Bestätigen Sie den Abbruch. Bereits geschriebene Ergebnisse bleiben in der CSV-Datei erhalten.",
+        "data": {
+          "confirm_cancel": "Abbruch bestätigen"
+        }
       }
     },
     "error": {
-      "baseline_pair_required": "Beide Nullpunktwerte müssen gemeinsam gesetzt werden."
+      "baseline_pair_required": "Beide Nullpunktwerte müssen gemeinsam gesetzt werden.",
+      "invalid_scan_range": "Wählen Sie einen Adressbereich von 0 bis 65535 und mindestens einen Registertyp.",
+      "scan_already_running_or_unavailable": "Ein Scan läuft bereits oder ist für dieses Gerät nicht verfügbar."
     }
   },
   "entity": {
