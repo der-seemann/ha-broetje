@@ -133,6 +133,77 @@ def test_transport_retries_end_as_incomplete_not_unsupported(
     assert rows[-1]["result_status"] == "scan_incomplete"
 
 
+def test_gateway_path_exception_retries_then_keeps_read_value(
+    monkeypatch, tmp_path
+) -> None:
+    module = _load_scanner(monkeypatch)
+    monkeypatch.setattr(module, "TRANSPORT_RETRY_DELAYS", (0.0, 0.0))
+    hass = _FakeHass(tmp_path)
+    calls = 0
+
+    async def reader(address, count, register_type):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return None, _error(10)
+        return [0x1234], None
+
+    job = module.RegisterScanJob(hass, "entry", reader)
+
+    async def run_scan():
+        assert job.start(127, 127, ["holding"])
+        await job._task
+
+    asyncio.run(run_scan())
+
+    status = job.status()
+    assert status["state"] == "completed"
+    assert status["request_count"] == 2
+    assert status["successful_registers"] == 1
+    with Path(status["result_file"]).open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    assert rows[1]["result_status"] == "read"
+    assert rows[1]["raw_value_hex"] == "0x1234"
+
+
+def test_persistent_single_register_modbus_exception_is_recorded_and_scan_continues(
+    monkeypatch, tmp_path
+) -> None:
+    module = _load_scanner(monkeypatch)
+    monkeypatch.setattr(module, "TRANSPORT_RETRY_DELAYS", (0.0, 0.0))
+    hass = _FakeHass(tmp_path)
+    calls_by_address = {}
+
+    async def reader(address, count, register_type):
+        if address <= 2 < address + count:
+            if count == 1:
+                calls_by_address[address] = calls_by_address.get(address, 0) + 1
+                if address == 2:
+                    return None, _error(3)
+            else:
+                return None, _error(3)
+        return list(range(address, address + count)), None
+
+    job = module.RegisterScanJob(hass, "entry", reader)
+
+    async def run_scan():
+        assert job.start(0, 5, ["holding"])
+        await job._task
+
+    asyncio.run(run_scan())
+
+    status = job.status()
+    assert status["state"] == "completed"
+    assert status["processed_registers"] == 6
+    assert status["successful_registers"] == 5
+    assert status["modbus_exception_registers"] == 1
+    with Path(status["result_file"]).open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    values = {(row["register_type"], row["address"]): row for row in rows}
+    assert values[("holding", "2")]["result_status"] == "modbus_exception"
+    assert values[("holding", "3")]["result_status"] == "read"
+
+
 def test_scan_request_accepts_end_of_modbus_address_space_and_rejects_bad_ranges(
     monkeypatch,
 ) -> None:

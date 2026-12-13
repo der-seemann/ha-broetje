@@ -27,6 +27,10 @@ DEFAULT_SCAN_REQUEST_BUDGET = MAX_SCAN_REQUESTS
 MAX_SCAN_DURATION_SECONDS = 24 * 60 * 60
 TRANSPORT_RETRIES = 2
 TRANSPORT_RETRY_DELAYS = (1.0, 3.0)
+# Gateway-path and illegal-value replies can be transient on a busy GTW-08.
+# Retry them with the same bounded backoff as transport errors, while keeping
+# illegal-function/address replies on their dedicated classification path.
+RETRYABLE_EXCEPTION_CODES = {3, 10}
 CSV_FIELDS = (
     "timestamp_utc",
     "register_type",
@@ -168,6 +172,7 @@ class RegisterScanJob:
             "processed_registers": 0,
             "successful_registers": 0,
             "unsupported_registers": 0,
+            "modbus_exception_registers": 0,
             "request_count": 0,
             "current_register_type": None,
             "current_address": start_address,
@@ -336,6 +341,22 @@ class RegisterScanJob:
                 address += count
                 continue
 
+            if exception_code == 3 and count > 1:
+                # Illegal Data Value may be limited to a word inside a larger
+                # block. Localize it without treating the exception as absence.
+                await self._async_split_address_error(
+                    file_handle,
+                    register_type,
+                    address,
+                    count,
+                    started_monotonic,
+                    detail,
+                )
+                if self._status.get("last_error"):
+                    return "incomplete"
+                address += count
+                continue
+
             if _is_transport_error(detail):
                 await self._async_write_rows(
                     file_handle,
@@ -355,8 +376,27 @@ class RegisterScanJob:
                 )
                 return "incomplete"
 
-            # A different Modbus exception is not evidence that the addresses
-            # are absent, so preserve it as a block error and stop incomplete.
+            # A single-word Modbus exception is a completed observation of that
+            # address, not proof that the register is absent. Preserve the
+            # exception and continue. A gateway-path failure for a whole block
+            # remains incomplete because no individual word was isolated.
+            if count == 1:
+                await self._async_write_rows(
+                    file_handle,
+                    [
+                        self._row(
+                            register_type,
+                            address,
+                            result_status="modbus_exception",
+                            detail=detail,
+                        )
+                    ],
+                )
+                self._status["modbus_exception_registers"] += 1
+                self._status["processed_registers"] += 1
+                address += 1
+                continue
+
             await self._async_write_rows(
                 file_handle,
                 [
@@ -412,7 +452,7 @@ class RegisterScanJob:
             return
 
         exception_code = _exception_code(detail)
-        if exception_code == 2 and count > 1:
+        if exception_code in {2, 3} and count > 1:
             left_count = count // 2
             await self._async_split_address_error(
                 file_handle,
@@ -460,22 +500,7 @@ class RegisterScanJob:
             raise _IncompleteScan
         else:
             result_status = "modbus_exception"
-            self._status["last_error"] = (
-                f"Modbus exception at {register_type} {address}; "
-                "scan stopped with an incomplete result."
-            )
-            await self._async_write_rows(
-                file_handle,
-                [
-                    self._row(
-                        register_type,
-                        address,
-                        result_status=result_status,
-                        detail=detail,
-                    )
-                ],
-            )
-            raise _IncompleteScan(self._status["last_error"])
+            self._status["modbus_exception_registers"] += count
 
         await self._async_write_rows(
             file_handle,
@@ -517,9 +542,11 @@ class RegisterScanJob:
                         "message": f"Expected {count} words, received {len(values)}",
                     }
                 return values, None
-            if not _is_transport_error(detail):
-                return None, detail
-            if attempt >= TRANSPORT_RETRIES:
+            exception_code = _exception_code(detail)
+            retryable = _is_transport_error(detail) or exception_code in (
+                RETRYABLE_EXCEPTION_CODES
+            )
+            if not retryable or attempt >= TRANSPORT_RETRIES:
                 return None, detail
             await asyncio.sleep(TRANSPORT_RETRY_DELAYS[attempt])
         return None, {"error_kind": "transport_error", "message": "retry limit"}
