@@ -175,6 +175,12 @@ Nach der Einrichtung kann über das **Konfigurieren**-Symbol (Zahnrad) am Integr
 - **Zonen und Funktionsgruppen** (nur IWR): Auto-Erkennung erneut ausführen oder aktive Zonen, Zonenrollen und optionale Gruppen manuell ändern. Änderungen lösen einen Reload der Integration aus und räumen veraltete Entities aus der Registry auf.
 - **Externe Raumtemperatursensoren** (nur IWR-Heizkreise): Pro Heizkreis können ein oder mehrere Home-Assistant-Temperatursensoren gewählt, `average` / `min` / `max` als Aggregation gesetzt und Schreibintervall sowie Sensor-Timeout konfiguriert werden. Der Flow bietet dafür Raum- und Text-Vorfilter und zeigt die eigentliche Liste temperatur-sortiert an.
 
+### GTW-08-Registerscan
+
+Den optionalen **Registerscan** findest du bei der IWR-Einrichtung und in den Integrationsoptionen. Wähle den inklusiven Adressbereich, Holding (FC03), Input (FC04) oder beide Registertypen sowie die Anzahl der Durchgänge. Der Scan liest über die bestehende Verbindung der Integration. Große Bereiche können mehrere Stunden dauern. In den Optionen siehst du den Fortschritt und kannst den Scan abbrechen.
+
+Home Assistant speichert die Rohdaten als CSV unter `/config/broetje_heating/register_scans/`. Die Datei enthält auch Nullwerte, `0xFFFF` und Lesefehler.
+
 ### Externe Raumtemperatursensoren (IWR)
 
 Die schreibbaren Register `Raumtemperatur gemessen` können für Heizkreise von Home-Assistant-Sensoren gespeist werden. Typische Quellen sind Wandthermostate, BLE-Raumsensoren oder aggregierte Raumwerte.

@@ -175,6 +175,12 @@ After setup, click the **Configure** (gear icon) button on the integration entry
 - **Zones and feature groups** (IWR only): Re-run autodetection or manually change active zones, zone roles, and optional feature groups. Changes trigger an integration reload and prune stale entities from the registry.
 - **External room sensors** (IWR heating zones only): Select one or more Home Assistant temperature sensors per heating zone, choose `average` / `min` / `max`, and configure write interval plus source timeout. The flow includes room and text prefilters and keeps the actual selector list sorted by current temperature when opened.
 
+### GTW-08 register scan
+
+Use the optional **Register scan** during IWR setup or from the integration options. Select an inclusive address range, Holding (FC03), Input (FC04), or both, and the number of passes. The scan reads through the existing integration connection. Large ranges can take hours. The options show progress and let you cancel.
+
+Home Assistant saves the raw CSV to `/config/broetje_heating/register_scans/`. The file includes zero and `0xFFFF` responses as well as read errors.
+
 ### External room sensors (IWR)
 
 The writable `room temperature measured` registers can be driven from Home Assistant sensors for heating zones. Typical use cases are wall thermostats, BLE room sensors, or aggregated room values.
