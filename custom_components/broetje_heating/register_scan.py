@@ -27,12 +27,14 @@ DEFAULT_SCAN_REQUEST_BUDGET = MAX_SCAN_REQUESTS
 MAX_SCAN_DURATION_SECONDS = 24 * 60 * 60
 TRANSPORT_RETRIES = 2
 TRANSPORT_RETRY_DELAYS = (1.0, 3.0)
+MAX_SCAN_PASSES = 10
 # Gateway-path and illegal-value replies can be transient on a busy GTW-08.
 # Retry them with the same bounded backoff as transport errors, while keeping
 # illegal-function/address replies on their dedicated classification path.
-RETRYABLE_EXCEPTION_CODES = {3, 10}
+RETRYABLE_EXCEPTION_CODES = {3, 10, 11}
 CSV_FIELDS = (
     "timestamp_utc",
+    "pass_number",
     "register_type",
     "address",
     "count",
@@ -77,6 +79,17 @@ def validate_scan_request(
     ):
         raise ValueError(f"request budget must be in 1000..{MAX_SCAN_REQUESTS}")
     return start_address, end_address, normalized, request_budget
+
+
+def validate_scan_passes(passes: int = 1) -> int:
+    """Validate the requested number of complete repetitions."""
+    if (
+        not isinstance(passes, int)
+        or isinstance(passes, bool)
+        or not 1 <= passes <= MAX_SCAN_PASSES
+    ):
+        raise ValueError(f"passes must be in 1..{MAX_SCAN_PASSES}")
+    return passes
 
 
 def _exception_code(detail: dict[str, Any] | None) -> int | None:
@@ -147,6 +160,7 @@ class RegisterScanJob:
         end_address: int,
         register_types: list[str] | tuple[str, ...],
         request_budget: int = DEFAULT_SCAN_REQUEST_BUDGET,
+        passes: int = 1,
     ) -> bool:
         """Start a scan if no previous scan is still running."""
         start_address, end_address, register_types, request_budget = (
@@ -154,6 +168,7 @@ class RegisterScanJob:
                 start_address, end_address, register_types, request_budget
             )
         )
+        passes = validate_scan_passes(passes)
         if self._task is not None and not self._task.done():
             return False
 
@@ -168,7 +183,11 @@ class RegisterScanJob:
             "end_address": end_address,
             "register_types": list(register_types),
             "request_budget": request_budget,
-            "total_registers": (end_address - start_address + 1) * len(register_types),
+            "passes": passes,
+            "current_pass": 0,
+            "total_registers": (end_address - start_address + 1)
+            * len(register_types)
+            * passes,
             "processed_registers": 0,
             "successful_registers": 0,
             "unsupported_registers": 0,
@@ -221,20 +240,23 @@ class RegisterScanJob:
             )
             self._status["state"] = "running"
 
-            for register_type in self._status["register_types"]:
-                self._status["current_register_type"] = register_type
-                self._status["current_address"] = self._status["start_address"]
-                outcome = await self._async_scan_pass(
-                    file_handle,
-                    register_type,
-                    self._status["start_address"],
-                    self._status["end_address"],
-                    started_monotonic,
-                )
-                if outcome == "incomplete":
-                    self._status["state"] = "incomplete"
+            for pass_number in range(1, self._status["passes"] + 1):
+                self._status["current_pass"] = pass_number
+                for register_type in self._status["register_types"]:
+                    self._status["current_register_type"] = register_type
+                    self._status["current_address"] = self._status["start_address"]
+                    outcome = await self._async_scan_pass(
+                        file_handle,
+                        register_type,
+                        self._status["start_address"],
+                        self._status["end_address"],
+                        started_monotonic,
+                    )
+                    if outcome == "incomplete":
+                        self._status["state"] = "incomplete"
+                        break
+                if self._status["state"] == "incomplete":
                     break
-
             else:
                 self._status["state"] = "completed"
         except asyncio.CancelledError:
@@ -568,6 +590,7 @@ class RegisterScanJob:
     ) -> dict[str, Any]:
         return {
             "timestamp_utc": datetime.now(UTC).isoformat(),
+            "pass_number": self._status.get("current_pass", 0),
             "register_type": register_type,
             "address": address,
             "count": count,

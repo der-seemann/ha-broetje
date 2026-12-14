@@ -347,6 +347,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: BroetjeConfigEntry) -> b
                 initial_scan["end_address"],
                 initial_scan["register_types"],
                 initial_scan["request_budget"],
+                initial_scan.get("passes", 1),
             )
         except (KeyError, TypeError, ValueError):
             _LOGGER.exception("Invalid one-time initial register scan request")

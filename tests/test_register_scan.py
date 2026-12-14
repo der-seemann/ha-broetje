@@ -166,6 +166,97 @@ def test_gateway_path_exception_retries_then_keeps_read_value(
     assert rows[1]["raw_value_hex"] == "0x1234"
 
 
+def test_scan_repeats_selected_passes_and_labels_csv_rows(
+    monkeypatch, tmp_path
+) -> None:
+    module = _load_scanner(monkeypatch)
+    hass = _FakeHass(tmp_path)
+    reads = []
+
+    async def reader(address, count, register_type):
+        reads.append((address, register_type))
+        return [
+            value + (register_type == "input")
+            for value in range(address, address + count)
+        ], None
+
+    job = module.RegisterScanJob(hass, "entry", reader)
+
+    async def run_scan():
+        assert job.start(10, 11, ["holding", "input"], 1000, passes=2)
+        await job._task
+
+    asyncio.run(run_scan())
+    status = job.status()
+    assert status["state"] == "completed"
+    assert status["passes"] == 2
+    assert status["current_pass"] == 2
+    assert status["total_registers"] == 8
+    assert status["processed_registers"] == 8
+    assert reads == [(10, "holding"), (10, "input"), (10, "holding"), (10, "input")]
+
+    with Path(status["result_file"]).open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    data_rows = [row for row in rows if row["result_status"] == "read"]
+    assert [row["pass_number"] for row in data_rows] == [
+        "1",
+        "1",
+        "1",
+        "1",
+        "2",
+        "2",
+        "2",
+        "2",
+    ]
+    assert sum(1 for row in rows if row["result_status"] == "scan_completed") == 1
+
+
+def test_scan_pass_count_defaults_to_one_and_is_bounded(monkeypatch) -> None:
+    module = _load_scanner(monkeypatch)
+    assert module.validate_scan_passes() == 1
+    assert module.validate_scan_passes(2) == 2
+    for passes in (0, 11, True, 1.5):
+        try:
+            module.validate_scan_passes(passes)
+        except ValueError:
+            continue
+        raise AssertionError(f"Invalid pass count accepted: {passes}")
+
+
+def test_gateway_path_exception_11_retries_then_keeps_read_value(
+    monkeypatch, tmp_path
+) -> None:
+    module = _load_scanner(monkeypatch)
+    monkeypatch.setattr(module, "TRANSPORT_RETRY_DELAYS", (0.0, 0.0))
+    hass = _FakeHass(tmp_path)
+    calls = 0
+
+    async def reader(address, count, register_type):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return None, {
+                "exception_code": 11,
+                "exception_name": "gateway_target_failed",
+            }
+        return [0x4321], None
+
+    job = module.RegisterScanJob(hass, "entry", reader)
+
+    async def run_scan():
+        assert job.start(128, 128, ["holding"])
+        await job._task
+
+    asyncio.run(run_scan())
+
+    assert job.status()["state"] == "completed"
+    assert job.status()["request_count"] == 2
+    with Path(job.status()["result_file"]).open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    assert rows[1]["result_status"] == "read"
+    assert rows[1]["raw_value_hex"] == "0x4321"
+
+
 def test_persistent_single_register_modbus_exception_is_recorded_and_scan_continues(
     monkeypatch, tmp_path
 ) -> None:

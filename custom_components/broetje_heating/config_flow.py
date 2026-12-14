@@ -73,7 +73,7 @@ from .iwr_setup import (
     SerializedModbusDiscoveryReader,
     detect_iwr_setup,
 )
-from .register_scan import validate_scan_request
+from .register_scan import validate_scan_passes, validate_scan_request
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -584,8 +584,9 @@ class BroetjeOptionsFlow(OptionsFlow):
                     user_input["register_types"],
                     user_input["request_budget"],
                 )
+                passes = validate_scan_passes(user_input.get("passes", 1))
                 started = self.config_entry.runtime_data.async_start_register_scan(
-                    start, end, register_types, request_budget
+                    start, end, register_types, request_budget, passes
                 )
             except (KeyError, ValueError):
                 errors["base"] = "invalid_scan_range"
@@ -607,6 +608,9 @@ class BroetjeOptionsFlow(OptionsFlow):
                     ),
                     vol.Required("request_budget", default=300000): vol.All(
                         int, vol.Range(min=1000, max=300000)
+                    ),
+                    vol.Required("passes", default=1): vol.All(
+                        int, vol.Range(min=1, max=10)
                     ),
                     vol.Required(
                         "register_types", default=["holding", "input"]
@@ -640,6 +644,7 @@ class BroetjeOptionsFlow(OptionsFlow):
                     f"{status.get('total_registers', 0)}"
                 ),
                 "current": (
+                    f"Pass {status.get('current_pass', 0)}/{status.get('passes', 1)} · "
                     f"{status.get('current_register_type') or '—'} "
                     f"{status.get('current_address', '—')}"
                 ),
@@ -919,6 +924,7 @@ class BroetjeHeatpumpConfigFlow(ConfigFlow, domain=DOMAIN):
                         user_input["register_types"],
                         user_input["request_budget"],
                     )
+                    passes = validate_scan_passes(user_input.get("passes", 1))
                 except (KeyError, ValueError):
                     errors["base"] = "invalid_scan_range"
                 else:
@@ -927,6 +933,7 @@ class BroetjeHeatpumpConfigFlow(ConfigFlow, domain=DOMAIN):
                         "end_address": end,
                         "register_types": list(register_types),
                         "request_budget": request_budget,
+                        "passes": passes,
                     }
             if not errors:
                 return await self._async_create_entry(self._connection_data)
@@ -944,6 +951,9 @@ class BroetjeHeatpumpConfigFlow(ConfigFlow, domain=DOMAIN):
                     ),
                     vol.Required("request_budget", default=300000): vol.All(
                         int, vol.Range(min=1000, max=300000)
+                    ),
+                    vol.Required("passes", default=1): vol.All(
+                        int, vol.Range(min=1, max=10)
                     ),
                     vol.Required(
                         "register_types", default=["holding", "input"]

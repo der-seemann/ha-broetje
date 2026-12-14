@@ -172,8 +172,10 @@ def test_register_scan_options_flow_starts_reports_and_confirms_cancel(
             self.started = None
             self.cancelled = False
 
-        def async_start_register_scan(self, start, end, register_types, request_budget):
-            self.started = (start, end, tuple(register_types), request_budget)
+        def async_start_register_scan(
+            self, start, end, register_types, request_budget, passes=1
+        ):
+            self.started = (start, end, tuple(register_types), request_budget, passes)
             return True
 
         def register_scan_status(self):
@@ -198,10 +200,11 @@ def test_register_scan_options_flow_starts_reports_and_confirms_cancel(
                 "end_address": 109,
                 "register_types": ["holding", "input"],
                 "request_budget": 1000,
+                "passes": 2,
             }
         )
     )
-    assert runtime.started == (100, 109, ("holding", "input"), 1000)
+    assert runtime.started == (100, 109, ("holding", "input"), 1000, 2)
     assert result["step_id"] == "register_scan_status"
     assert result["description_placeholders"]["progress"] == "5 / 20"
 
@@ -237,6 +240,7 @@ def test_onboarding_initial_scan_is_opt_in(monkeypatch) -> None:
                 "end_address": 65535,
                 "register_types": ["holding", "input"],
                 "request_budget": 300000,
+                "passes": 2,
             }
         )
     )
@@ -245,4 +249,5 @@ def test_onboarding_initial_scan_is_opt_in(monkeypatch) -> None:
         "end_address": 65535,
         "register_types": ["holding", "input"],
         "request_budget": 300000,
+        "passes": 2,
     }

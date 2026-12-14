@@ -359,12 +359,13 @@ class BroetjeModbusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         end_address: int,
         register_types: list[str] | tuple[str, ...],
         request_budget: int = DEFAULT_SCAN_REQUEST_BUDGET,
+        passes: int = 1,
     ) -> bool:
         """Start an explicit, read-only GTW-08 scan."""
         if self._device_type != DeviceType.IWR or self._shutdown_requested:
             return False
         return self._register_scan.start(
-            start_address, end_address, register_types, request_budget
+            start_address, end_address, register_types, request_budget, passes
         )
 
     def register_scan_status(self) -> dict[str, Any]:

@@ -197,13 +197,14 @@
       },
       "iwr_register_scan": {
         "title": "Optional initial GTW-08 register scan",
-        "description": "A raw read-only scan of FC03 and/or FC04. Full scans can take several hours if many addresses are unsupported. The request budget can be set from 1,000 to 300,000; the hard runtime limit is 24 hours.",
+        "description": "A raw read-only scan of FC03 and/or FC04. Each pass repeats the selected range and register types. Full scans can take several hours if many addresses are unsupported. The request budget applies across all passes (1,000–300,000); the hard runtime limit is 24 hours.",
         "data": {
           "start_initial_register_scan": "Start the scan after setup",
           "start_address": "First address (0–65535)",
           "end_address": "Last address (0–65535)",
           "register_types": "Register types (FC03 holding / FC04 input)",
-          "request_budget": "Maximum Modbus requests for this scan (1,000–300,000)"
+          "request_budget": "Maximum Modbus requests for this scan (1,000–300,000)",
+          "passes": "Number of complete scan passes (1–10)"
         }
       }
     },
@@ -427,12 +428,13 @@
       },
       "register_scan_start": {
         "title": "Start raw register scan",
-        "description": "Read-only scan using the existing serialized Modbus connection. Address blocks are at most 125 registers; illegal-address replies are bisected. Transport failures stop the run as incomplete. Choose a request budget from 1,000 to 300,000; the hard runtime limit is 24 hours.",
+        "description": "Read-only scan using the existing serialized Modbus connection. Each pass repeats the selected range and register types. Address blocks are at most 125 registers; illegal-address replies are bisected. Transport failures stop the run as incomplete. The request budget applies across all passes (1,000–300,000); the hard runtime limit is 24 hours.",
         "data": {
           "start_address": "First address (0–65535)",
           "end_address": "Last address (0–65535)",
           "register_types": "Register types (FC03 holding / FC04 input)",
-          "request_budget": "Maximum Modbus requests for this scan (1,000–300,000)"
+          "request_budget": "Maximum Modbus requests for this scan (1,000–300,000)",
+          "passes": "Number of complete scan passes (1–10)"
         }
       },
       "register_scan_status": {
