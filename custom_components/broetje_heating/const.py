@@ -42,6 +42,7 @@ CONF_EXTERNAL_ROOM_SENSOR_WRITE_INTERVAL: Final = "write_interval_seconds"
 CONF_EXTERNAL_ROOM_SENSOR_TIMEOUT: Final = "timeout_seconds"
 CONF_ARBEITSZAHL_ELECTRICAL_BASELINE: Final = "arbeitszahl_electrical_baseline_kwh"
 CONF_ARBEITSZAHL_THERMAL_BASELINE: Final = "arbeitszahl_thermal_baseline_kwh"
+CONF_REGISTER_SCAN_INITIAL: Final = "initial_register_scan"
 
 EXTERNAL_ROOM_SENSOR_AGGREGATION_AVERAGE: Final = "average"
 EXTERNAL_ROOM_SENSOR_AGGREGATION_MIN: Final = "min"

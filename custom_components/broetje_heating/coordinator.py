@@ -60,6 +60,7 @@ from .const import (
 )
 from .devices import CONF_DEVICE_TYPE, DEVICE_MODELS, DeviceType, get_device_config
 from .iwr_setup import detect_iwr_features, detect_iwr_setup
+from .register_scan import DEFAULT_SCAN_REQUEST_BUDGET, RegisterScanJob
 
 _LOGGER = logging.getLogger(__name__)
 _APPLIANCE_TIME_EPOCH = date(1984, 1, 1)
@@ -141,6 +142,9 @@ class BroetjeModbusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._client: AsyncModbusTcpClient | None = None
         self._shutdown_requested = False
         self._lock = asyncio.Lock()
+        self._register_scan = RegisterScanJob(
+            hass, entry.entry_id, self._async_read_registers_for_scan
+        )
         self._last_modbus_request_finished_monotonic: float | None = None
         self._last_register_write_monotonic: dict[str, float] = {}
         _LOGGER.debug(
@@ -335,6 +339,42 @@ class BroetjeModbusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Read registers from the Modbus device."""
         async with self._lock:
             return await self._read_registers_locked(address, count, register_type)
+
+    async def _async_read_registers_for_scan(
+        self, address: int, count: int, register_type: str
+    ) -> tuple[list[int] | None, dict[str, Any] | None]:
+        """Read scan data through the shared client and capture its error atomically."""
+        async with self._lock:
+            values = await self._read_registers_locked(address, count, register_type)
+            detail = (
+                dict(self._last_read_error_detail)
+                if self._last_read_error_detail is not None
+                else None
+            )
+            return values, detail
+
+    def async_start_register_scan(
+        self,
+        start_address: int,
+        end_address: int,
+        register_types: list[str] | tuple[str, ...],
+        request_budget: int = DEFAULT_SCAN_REQUEST_BUDGET,
+        passes: int = 1,
+    ) -> bool:
+        """Start an explicit, read-only GTW-08 scan."""
+        if self._device_type != DeviceType.IWR or self._shutdown_requested:
+            return False
+        return self._register_scan.start(
+            start_address, end_address, register_types, request_budget, passes
+        )
+
+    def register_scan_status(self) -> dict[str, Any]:
+        """Return current GTW-08 scan progress."""
+        return self._register_scan.status()
+
+    async def async_cancel_register_scan(self) -> None:
+        """Cancel an active register scan."""
+        await self._register_scan.cancel()
 
     async def _read_registers_locked(
         self,
@@ -1776,6 +1816,7 @@ class BroetjeModbusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Shutdown the coordinator."""
         self._shutdown_requested = True
         _LOGGER.debug("Shutting down coordinator instance %s", self._instance_id)
+        await self.async_cancel_register_scan()
         external_room_sensor_sync = getattr(self, "external_room_sensor_sync", None)
         if external_room_sensor_sync is not None:
             external_room_sensor_sync.async_unload()

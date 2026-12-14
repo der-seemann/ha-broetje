@@ -44,6 +44,9 @@ def _load_flow(monkeypatch):
         def async_show_form(self, **kwargs):
             return {"type": "form", **kwargs}
 
+        def async_show_menu(self, **kwargs):
+            return {"type": "menu", **kwargs}
+
         def async_create_entry(self, data):
             return {"type": "create_entry", "data": data}
 
@@ -156,3 +159,95 @@ def test_options_flow_rejects_one_sided_baseline_and_saves_pair(monkeypatch) -> 
     assert saved["data"]["arbeitszahl_electrical_baseline_kwh"] == 123.0
     assert saved["data"]["arbeitszahl_thermal_baseline_kwh"] == 456.0
     assert len(flow._updates) == 1
+
+
+def test_register_scan_options_flow_starts_reports_and_confirms_cancel(
+    monkeypatch,
+) -> None:
+    module = _load_flow(monkeypatch)
+    flow = _flow(module, monkeypatch)
+
+    class Runtime:
+        def __init__(self):
+            self.started = None
+            self.cancelled = False
+
+        def async_start_register_scan(
+            self, start, end, register_types, request_budget, passes=1
+        ):
+            self.started = (start, end, tuple(register_types), request_budget, passes)
+            return True
+
+        def register_scan_status(self):
+            return {
+                "state": "running",
+                "processed_registers": 5,
+                "total_registers": 20,
+                "current_register_type": "holding",
+                "current_address": 105,
+                "result_file": "/config/broetje_heating/register_scans/run.csv",
+            }
+
+        async def async_cancel_register_scan(self):
+            self.cancelled = True
+
+    runtime = Runtime()
+    flow.config_entry.runtime_data = runtime
+    result = __import__("asyncio").run(
+        flow.async_step_register_scan_start(
+            {
+                "start_address": 100,
+                "end_address": 109,
+                "register_types": ["holding", "input"],
+                "request_budget": 1000,
+                "passes": 2,
+            }
+        )
+    )
+    assert runtime.started == (100, 109, ("holding", "input"), 1000, 2)
+    assert result["step_id"] == "register_scan_status"
+    assert result["description_placeholders"]["progress"] == "5 / 20"
+
+    menu = __import__("asyncio").run(flow.async_step_register_scan())
+    assert menu["type"] == "menu"
+    assert "register_scan_cancel" in menu["menu_options"]
+
+    confirm = __import__("asyncio").run(flow.async_step_register_scan_cancel())
+    assert confirm["step_id"] == "register_scan_cancel"
+    assert not runtime.cancelled
+    status = __import__("asyncio").run(
+        flow.async_step_register_scan_cancel({"confirm_cancel": True})
+    )
+    assert runtime.cancelled
+    assert status["step_id"] == "register_scan_status"
+
+
+def test_onboarding_initial_scan_is_opt_in(monkeypatch) -> None:
+    module = _load_flow(monkeypatch)
+    flow = module.BroetjeHeatpumpConfigFlow()
+    flow._device_type = module.DeviceType.IWR
+    flow._connection_data = {"host": "10.0.0.2", "port": 502, "unit_id": 1}
+
+    async def create_entry(self, connection_data):
+        return {"type": "create_entry", "data": dict(connection_data)}
+
+    flow._async_create_entry = __import__("types").MethodType(create_entry, flow)
+    created = __import__("asyncio").run(
+        flow.async_step_iwr_register_scan(
+            {
+                "start_initial_register_scan": True,
+                "start_address": 0,
+                "end_address": 65535,
+                "register_types": ["holding", "input"],
+                "request_budget": 300000,
+                "passes": 2,
+            }
+        )
+    )
+    assert created["data"]["initial_register_scan"] == {
+        "start_address": 0,
+        "end_address": 65535,
+        "register_types": ["holding", "input"],
+        "request_budget": 300000,
+        "passes": 2,
+    }
